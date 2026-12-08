@@ -488,6 +488,47 @@ fn what_is_dropped_from_explorer_is_moved_in_and_what_the_library_knew_keeps_its
 }
 
 #[test]
+fn what_is_dragged_out_to_explorer_goes_by_its_paths_but_never_a_library_folder() {
+    let test = TestLibrary::new();
+    no_watching(&test);
+    let root = test.folder("Pictures");
+    let rome_path = root.join("Trips").join("Rome");
+    photo(&rome_path.join("IMG_1.jpg"), "2025:06:01 10:00:00");
+    fs::write(root.join("Notes.txt"), b"notes").unwrap();
+    test.library.start();
+    test.library.add_library_folders(std::slice::from_ref(&root)).unwrap();
+    test.wait_until_idle();
+    let library = &test.library;
+    let photo_id = id_of(library, "IMG_1.jpg");
+    let notes = file_id(library, "Notes.txt");
+    let rome = folder_id(library, &rome_path);
+    let library_folder = folder_id(library, &root);
+
+    // Items, files and folders, in that order; the library folder itself and what the library does not know stay out.
+    let paths = library
+        .paths_of(&Selection {
+            items: vec![photo_id, 99_999],
+            files: vec![notes],
+            folders: vec![library_folder, rome],
+        })
+        .unwrap();
+    assert_eq!(
+        paths,
+        vec![rome_path.join("IMG_1.jpg"), root.join("Notes.txt"), rome_path.clone()]
+    );
+
+    // What is gone from the disk, as one moved in Explorer before the scan saw it, stays out too.
+    fs::remove_file(root.join("Notes.txt")).unwrap();
+    let paths = library
+        .paths_of(&Selection {
+            files: vec![notes],
+            ..Selection::default()
+        })
+        .unwrap();
+    assert!(paths.is_empty());
+}
+
+#[test]
 fn the_files_folder_joins_the_library_once() {
     let mut test = TestLibrary::new();
     no_watching(&test);

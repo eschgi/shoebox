@@ -291,6 +291,44 @@ pub async fn move_dropped(
     .await
 }
 
+/// Drags a selection out of the window into Explorer, which copies it into the folder it is dropped on, or moves it
+/// there when `moving`: the UI decides which from the settings and the key held as the pointer left the window. It
+/// returns once it is dropped or the drag is cancelled. A library folder itself is never dragged out.
+#[tauri::command]
+pub async fn drag_out(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    selection: Selection,
+    moving: bool,
+) -> CommandResult<()> {
+    let paths = with_library(&state, move |library| library.paths_of(&selection)).await?;
+    if paths.is_empty() {
+        return Err(shoebox_core::Error::NotFound("what was dragged".into()).into());
+    }
+    let handle = window_handle(&window)?;
+    // The drag runs on the window's thread, in a loop of its own that keeps the window going until it ends.
+    let (sender, receiver) = std::sync::mpsc::channel();
+    window
+        .run_on_main_thread(move || {
+            let _ = sender.send(crate::platform::drag_out(handle, &paths, moving));
+        })
+        .map_err(CommandError::other)?;
+    blocking(move || Ok(receiver.recv().map_err(CommandError::other)??)).await
+}
+
+/// The window's handle, as a number that can go to its thread.
+fn window_handle(window: &WebviewWindow) -> CommandResult<isize> {
+    #[cfg(windows)]
+    {
+        Ok(window.hwnd().map_err(CommandError::other)?.0 as isize)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        Ok(0)
+    }
+}
+
 /// Stops a copy or a move the UI started with this `transfer` id: it stops between files, and keeps what it did.
 #[tauri::command]
 pub async fn stop_transfer(state: State<'_, AppState>, transfer: u32) -> CommandResult<()> {

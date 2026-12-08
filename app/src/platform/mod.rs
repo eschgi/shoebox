@@ -1,7 +1,11 @@
-//! What the app asks of the operating system itself: the regional format, the folders the first start suggests and
-//! the startup entry. Windows asks Windows; elsewhere the locale variables and the XDG user folders stand in until
-//! macOS and Linux get their turn, and nothing starts with the system.
+//! What the app asks of the operating system itself: the regional format, the folders the first start suggests, the
+//! startup entry, and dragging files out of the window and the keys held while Explorer drags into it. Windows asks
+//! Windows; elsewhere the locale variables and the XDG user folders stand in until macOS and Linux get their turn,
+//! nothing starts with the system, nothing is dragged out and no key is told.
 
+use std::path::PathBuf;
+
+use serde::Serialize;
 use shoebox_core::SuggestedFolder;
 
 #[cfg(windows)]
@@ -88,5 +92,42 @@ pub fn suggested_folders() -> Vec<SuggestedFolder> {
             });
         }
         folders
+    }
+}
+
+/// The keys that change what a drag does, held or not.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct Keys {
+    pub ctrl: bool,
+    pub shift: bool,
+    pub alt: bool,
+}
+
+/// The keys held now, whichever window has the keyboard: while Explorer drags files over Shoebox, the WebView is told
+/// none.
+pub fn keys_held() -> Keys {
+    #[cfg(windows)]
+    {
+        windows::keys_held()
+    }
+    #[cfg(not(windows))]
+    {
+        Keys::default()
+    }
+}
+
+/// Drags these files and folders out of the window, `window` being its handle, as Explorer drags its own: with its
+/// picture of them, to any folder of Explorer or the desktop, which then copies them there, or moves them when `moving`,
+/// and nothing else. Call it on the window's thread, with the left mouse button still down; it returns once they are
+/// dropped or the drag is cancelled. What Explorer does with them it does on its own, and the library's watching sees.
+pub fn drag_out(window: isize, paths: &[PathBuf], moving: bool) -> std::io::Result<()> {
+    #[cfg(windows)]
+    {
+        windows::drag_out(window, paths, moving)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (window, paths, moving);
+        Err(std::io::Error::from(std::io::ErrorKind::Unsupported))
     }
 }

@@ -12,7 +12,7 @@ import { HOLD_MS } from "../clicks/clicks";
 import { holdPress } from "../clicks/press";
 import { ContextMenu, menuPointOf, type MenuPoint } from "../components/ContextMenu";
 import { ConfirmDialog } from "../components/Dialog";
-import { DragProvider, useDrag, useDropTarget } from "../folders/drag";
+import { useDrag, useDropPage, useDropTarget } from "../folders/drag";
 import { folderMenuEntries } from "../folders/folderMenu";
 import { useOperations, type Operations } from "../folders/Operations";
 import { copyPaths } from "../folders/paths";
@@ -36,6 +36,8 @@ export function FoldersPage({ folder, select }: { folder: number | null; select:
   // The tree's folders closed and opened by hand; a library folder and the way to the folder shown stand open.
   const [closed, setClosed] = useState<ReadonlySet<number>>(() => new Set());
   const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set());
+  // The tree's closed folders open as a drag rests on them.
+  useDropPage({ onRest: (target) => unfold(target.id, true) });
   const unfold = (id: number, unfolded: boolean) => {
     const change = (set: ReadonlySet<number>, add: boolean) => {
       const next = new Set(set);
@@ -71,48 +73,41 @@ export function FoldersPage({ folder, select }: { folder: number | null; select:
   }
 
   return (
-    <DragProvider
-      tree={tree}
-      onDrop={(payload, target, copy) => operations.transfer(copy ? "copy" : "move", payload.selection, target)}
-      onDropFromExplorer={(target, count, move) => operations.dropped(target, count, move)}
-      onRest={(target) => unfold(target.id, true)}
-    >
-      <div className="folders-page">
-        <FolderTreeNav
-          tree={tree}
-          current={current}
-          operations={operations}
-          closed={closed}
-          opened={opened}
-          onUnfold={unfold}
-          onOpen={open}
+    <div className="folders-page">
+      <FolderTreeNav
+        tree={tree}
+        current={current}
+        operations={operations}
+        closed={closed}
+        opened={opened}
+        onUnfold={unfold}
+        onOpen={open}
+      />
+      <div className="folders-main" data-drop-folder={current.id} data-drop-place="shown">
+        <TimelineView
+          key={`${current.id}|${JSON.stringify(select ?? null)}`}
+          album={null}
+          viewKey={`folder:${current.id}`}
+          folder={current.id}
+          show="everything"
+          subfolders={tree.children.get(current.id) ?? []}
+          onOpenFolder={open}
+          initialSelection={select ?? null}
+          backLabel={t.backToFolder(current.name)}
+          title={(counted) => <FolderTitle tree={tree} folder={current} counted={counted} onOpen={open} />}
+          actions={<FolderActions folder={current} operations={operations} />}
+          empty={
+            <div className="empty">
+              <span className="empty-icon">
+                <FolderOpen size={26} strokeWidth={1.75} aria-hidden />
+              </span>
+              <h2>{t.emptyFolder}</h2>
+            </div>
+          }
         />
-        <div className="folders-main" data-drop-folder={current.id} data-drop-place="shown">
-          <TimelineView
-            key={`${current.id}|${JSON.stringify(select ?? null)}`}
-            album={null}
-            viewKey={`folder:${current.id}`}
-            folder={current.id}
-            show="everything"
-            subfolders={tree.children.get(current.id) ?? []}
-            onOpenFolder={open}
-            initialSelection={select ?? null}
-            backLabel={t.backToFolder(current.name)}
-            title={(counted) => <FolderTitle tree={tree} folder={current} counted={counted} onOpen={open} />}
-            actions={<FolderActions folder={current} operations={operations} />}
-            empty={
-              <div className="empty">
-                <span className="empty-icon">
-                  <FolderOpen size={26} strokeWidth={1.75} aria-hidden />
-                </span>
-                <h2>{t.emptyFolder}</h2>
-              </div>
-            }
-          />
-        </div>
-        {operations.dialogs}
       </div>
-    </DragProvider>
+      {operations.dialogs}
+    </div>
   );
 }
 

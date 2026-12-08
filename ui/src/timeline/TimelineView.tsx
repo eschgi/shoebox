@@ -292,12 +292,13 @@ export function TimelineView({
   useLayoutEffect(() => {
     openFolderRef.current = onOpenFolder;
   });
-  // On the page Folders a tile drags what is selected, or itself alone, which it then selects, as in Explorer.
+  // A tile drags what is selected, or itself alone, which it then selects, as in Explorer: onto a folder, or out of the
+  // window into Explorer, on every page; subfolders only on the page Folders.
   const drag = useDrag();
   const dragged = useRef<(pressed: Pressed) => DragPayload | null>(() => null);
   const draggedNow = (pressed: Pressed): DragPayload | null => {
     const current = modelRef.current;
-    if (!current || folder === null || folder === undefined) {
+    if (!current) {
       return null;
     }
     const chosen = selectedRef.current;
@@ -351,7 +352,7 @@ export function TimelineView({
       count: keys.length + folders.length,
       name,
       previews: previews.slice(0, 3),
-      from: [folder],
+      from: folder === null || folder === undefined ? [] : [folder],
     };
   };
   useLayoutEffect(() => {

@@ -667,7 +667,7 @@ describe("files and folders", () => {
     expect(await fileNamed(mock, "Contacts.vcf")).toBeUndefined();
   });
 
-  it("moves a folder dragged onto another, and copies in what Explorer drops onto one", async () => {
+  it("moves a folder dragged onto another, and moves in what Explorer drops onto one", async () => {
     const user = userEvent.setup();
     const mock = start();
     await user.click(await screen.findByRole("button", { name: "Folders" }));
@@ -696,7 +696,7 @@ describe("files and folders", () => {
       under = row("Screenshots");
       act(() => mock.explorerDrop([{ name: "Packing list.txt", sizeBytes: 120 }], { x: 5, y: 5 }));
       expect(
-        await screen.findByText("Copied what you dropped to C:\\Users\\Anna\\Pictures\\Screenshots"),
+        await screen.findByText("Moved what you dropped to C:\\Users\\Anna\\Pictures\\Screenshots"),
       ).toBeInTheDocument();
     } finally {
       document.elementFromPoint = before;
@@ -747,6 +747,75 @@ describe("files and folders", () => {
     // Its way back up.
     await user.click(within(screen.getByRole("navigation", { name: "Where" })).getByRole("button", { name: "Pictures" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Pictures" })).toBeInTheDocument();
+  });
+});
+
+describe("dragging with Explorer", () => {
+  it("drags out of the window into Explorer from the timeline, as set and as the key held says", async () => {
+    const user = userEvent.setup();
+    const mock = start({ settings: { clicks: { ...EXPLORER_CLICKS, preset: "own", toExplorer: "move", dragKey: "alt" } } });
+    const tiles = await screen.findAllByRole("button", { name: /^(Photo|Video) of / });
+    // Out of the window it goes on as Windows' own drag: moved, as set.
+    await user.pointer([
+      { keys: "[MouseLeft>]", target: tiles[0]!, coords: { clientX: 10, clientY: 10 } },
+      { target: tiles[0]!, coords: { clientX: 60, clientY: 40 } },
+      { target: tiles[0]!, coords: { clientX: -5, clientY: 40 } },
+      { keys: "[/MouseLeft]", target: tiles[0]!, coords: { clientX: -5, clientY: 40 } },
+    ]);
+    await waitFor(() => expect(mock.draggedOut).toHaveLength(1));
+    expect(mock.draggedOut[0]!.moving).toBe(true);
+    expect(mock.draggedOut[0]!.selection.items).toHaveLength(1);
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+
+    // Alt, the key set, held as it leaves the window: copied.
+    await user.keyboard("{Alt>}");
+    await user.pointer([
+      { keys: "[MouseLeft>]", target: tiles[1]!, coords: { clientX: 10, clientY: 10 } },
+      { target: tiles[1]!, coords: { clientX: 60, clientY: 40 } },
+      { target: tiles[1]!, coords: { clientX: 60, clientY: -3 } },
+      { keys: "[/MouseLeft]", target: tiles[1]!, coords: { clientX: 60, clientY: -3 } },
+    ]);
+    await user.keyboard("{/Alt}");
+    await waitFor(() => expect(mock.draggedOut).toHaveLength(2));
+    expect(mock.draggedOut[1]!.moving).toBe(false);
+  });
+
+  it("takes a drop from Explorer on the timeline into the library folder a menu asks for", async () => {
+    const user = userEvent.setup();
+    const mock = start();
+    await screen.findAllByRole("button", { name: /^(Photo|Video) of / });
+    // Moved, as by default; Ctrl held copies it.
+    act(() => mock.explorerDrop([{ name: "Packing list.txt", sizeBytes: 120 }], { x: 5, y: 5 }, { ctrl: true }));
+    const menu = await screen.findByRole("menu", { name: "Into which folder?" });
+    expect(within(menu).getAllByRole("menuitem").at(-1)!.textContent).toBe("Cancel");
+    await user.click(within(menu).getByRole("menuitem", { name: "Pictures" }));
+    expect(await screen.findByText("Copied what you dropped to C:\\Users\\Anna\\Pictures")).toBeInTheDocument();
+
+    act(() => mock.explorerDrop([{ name: "Budget.xlsx", sizeBytes: 300 }], { x: 5, y: 5 }));
+    await user.click(
+      within(await screen.findByRole("menu", { name: "Into which folder?" })).getByRole("menuitem", { name: "Pictures" }),
+    );
+    expect(await screen.findByText("Moved what you dropped to C:\\Users\\Anna\\Pictures")).toBeInTheDocument();
+  });
+
+  it("opens Folders when a drag from the timeline rests on it in the sidebar", async () => {
+    const user = userEvent.setup();
+    start();
+    const tiles = await screen.findAllByRole("button", { name: /^(Photo|Video) of / });
+    const folders = screen.getByRole("button", { name: "Folders" });
+    const before = document.elementFromPoint;
+    document.elementFromPoint = () => folders;
+    try {
+      await user.pointer([
+        { keys: "[MouseLeft>]", target: tiles[0]!, coords: { clientX: 300, clientY: 300 } },
+        { target: folders, coords: { clientX: 40, clientY: 200 } },
+      ]);
+      expect(await screen.findByText("Hold here to open Folders")).toBeInTheDocument();
+      expect(await screen.findByRole("navigation", { name: "Folders" }, { timeout: 2000 })).toBeInTheDocument();
+      await user.pointer({ keys: "[/MouseLeft]", target: folders, coords: { clientX: 40, clientY: 200 } });
+    } finally {
+      document.elementFromPoint = before;
+    }
   });
 });
 

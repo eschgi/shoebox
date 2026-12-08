@@ -39,6 +39,9 @@ const RECEIVE_STATUS_EVENT: &str = "receive-status";
 const VIDEO_PROGRESS_EVENT: &str = "video-progress";
 /// The window was closed the first time while Shoebox stays in the notification area: the UI says so, once.
 const CLOSE_REQUESTED_EVENT: &str = "close-requested";
+/// Files and folders dragged from Explorer over the window: where, how many, and the keys held, which the WebView is
+/// not told while Explorer drags.
+const EXPLORER_DRAG_EVENT: &str = "explorer-drag";
 
 /// The argument `install.ps1` and `uninstall.ps1` start Shoebox with to end the one running: closing its window only
 /// hides it in the notification area.
@@ -112,6 +115,7 @@ pub fn run() {
             commands::copy_to,
             commands::move_to,
             commands::copy_dropped,
+            commands::drag_out,
             commands::move_dropped,
             commands::stop_transfer,
             commands::move_to_recycle_bin,
@@ -406,6 +410,35 @@ pub(crate) fn show_main_window(app: &AppHandle) {
     }
 }
 
+/// Files and folders dragged from Explorer over the window, for the UI: the pointer in the window's physical pixels.
+#[derive(Debug, Clone, serde::Serialize)]
+struct ExplorerDrag {
+    kind: &'static str,
+    x: f64,
+    y: f64,
+    /// How many, at `enter` and `drop`; 0 otherwise.
+    count: usize,
+    keys: platform::Keys,
+}
+
+impl ExplorerDrag {
+    fn of(drag: &DragDropEvent, keys: platform::Keys) -> ExplorerDrag {
+        let (kind, position, count) = match drag {
+            DragDropEvent::Enter { paths, position } => ("enter", Some(position), paths.len()),
+            DragDropEvent::Over { position } => ("over", Some(position), 0),
+            DragDropEvent::Drop { paths, position } => ("drop", Some(position), paths.len()),
+            _ => ("leave", None, 0),
+        };
+        ExplorerDrag {
+            kind,
+            x: position.map_or(0.0, |position| position.x),
+            y: position.map_or(0.0, |position| position.y),
+            count,
+            keys,
+        }
+    }
+}
+
 /// Makes the window from `tauri.conf.json`'s `main`, hidden until the UI shows it, with the WebView's data in the data
 /// folder.
 fn make_main_window(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
@@ -435,12 +468,15 @@ fn make_main_window(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.clone();
     window.on_window_event(move |event| match event {
         WindowEvent::CloseRequested { api, .. } if keeps_running(&handle) => api.prevent_close(),
-        // Files and folders dropped from Explorer: the UI says which folder they go into and whether they are copied
-        // there or moved (`copy_dropped`, `move_dropped`).
-        WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) => {
-            if let Some(state) = handle.try_state::<AppState>() {
+        // Files and folders dragged from Explorer: the UI follows them with the keys held, and once they are dropped
+        // says which folder they go into and whether they are copied there or moved (`copy_dropped`, `move_dropped`).
+        WindowEvent::DragDrop(drag) => {
+            if let DragDropEvent::Drop { paths, .. } = drag
+                && let Some(state) = handle.try_state::<AppState>()
+            {
                 state.transfers.dropped(paths.clone());
             }
+            let _ = handle.emit(EXPLORER_DRAG_EVENT, ExplorerDrag::of(drag, platform::keys_held()));
         }
         _ => {}
     });
@@ -463,6 +499,36 @@ mod tests {
 
     fn arguments(list: &[&str]) -> impl Iterator<Item = String> {
         list.iter().map(|argument| argument.to_string())
+    }
+
+    #[test]
+    fn tells_the_ui_of_a_drag_from_explorer_with_the_keys_held() {
+        let keys = platform::Keys {
+            ctrl: true,
+            ..platform::Keys::default()
+        };
+        let position = tauri::PhysicalPosition::new(120.0, 80.0);
+        let paths = vec![PathBuf::from("a.jpg"), PathBuf::from("b.pdf")];
+        let drop = ExplorerDrag::of(
+            &DragDropEvent::Drop {
+                paths: paths.clone(),
+                position,
+            },
+            keys,
+        );
+        assert_eq!(
+            (drop.kind, drop.x, drop.y, drop.count, drop.keys),
+            ("drop", 120.0, 80.0, 2, keys)
+        );
+        let over = ExplorerDrag::of(&DragDropEvent::Over { position }, keys);
+        assert_eq!((over.kind, over.count), ("over", 0));
+        let leave = ExplorerDrag::of(&DragDropEvent::Leave, platform::Keys::default());
+        assert_eq!((leave.kind, leave.x, leave.keys.ctrl), ("leave", 0.0, false));
+        let json = serde_json::to_value(&drop).unwrap();
+        assert_eq!(
+            json["keys"],
+            serde_json::json!({ "ctrl": true, "shift": false, "alt": false })
+        );
     }
 
     #[test]

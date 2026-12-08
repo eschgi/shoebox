@@ -6,35 +6,17 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Backend, ExplorerDrag } from "./backend";
 import type { IndexStatus, LibraryChange, ReceiveStatus, TransferProgress, VideoPreparation } from "./types";
 
-/** What the window tells of files dragged from Explorer: where the pointer is, in the screen's pixels. */
-interface DragDropPayload {
-  paths?: string[] | null;
-  position: { x: number; y: number };
-}
-
-/** The window's drag and drop of files from Explorer, the pointer in the page's pixels. */
+/** The window's drag and drop of files from Explorer (`explorer-drag`, the pointer in the window's physical pixels and
+ * the keys held), the pointer in the page's pixels. */
 function explorerDrag(listener: (drag: ExplorerDrag) => void): () => void {
   let count = 0;
-  const at = (payload: DragDropPayload) => {
-    const scale = window.devicePixelRatio || 1;
-    return { x: payload.position.x / scale, y: payload.position.y / scale };
-  };
-  const stops = [
-    subscribe<DragDropPayload>("tauri://drag-enter", (payload) => {
-      count = payload.paths?.length ?? 0;
-      listener({ kind: "enter", count, ...at(payload) });
-    }),
-    subscribe<DragDropPayload>("tauri://drag-over", (payload) => listener({ kind: "over", count, ...at(payload) })),
-    subscribe<DragDropPayload>("tauri://drag-drop", (payload) =>
-      listener({ kind: "drop", count: payload.paths?.length ?? count, ...at(payload) }),
-    ),
-    subscribe<unknown>("tauri://drag-leave", () => listener({ kind: "leave", count, x: 0, y: 0 })),
-  ];
-  return () => {
-    for (const stop of stops) {
-      stop();
+  return subscribe<ExplorerDrag>("explorer-drag", (drag) => {
+    if (drag.kind === "enter") {
+      count = drag.count;
     }
-  };
+    const scale = window.devicePixelRatio || 1;
+    listener({ ...drag, count: drag.count || count, x: drag.x / scale, y: drag.y / scale });
+  });
 }
 
 function subscribe<T>(event: string, listener: (payload: T) => void): () => void {
@@ -84,6 +66,7 @@ export const tauriBackend: Backend = {
     invoke("copy_to", { selection, destination: destination ?? null, transfer: transfer ?? null }),
   moveTo: (selection, destination, transfer) =>
     invoke("move_to", { selection, destination: destination ?? null, transfer: transfer ?? null }),
+  dragOut: (selection, moving) => invoke("drag_out", { selection, moving }),
   copyDropped: (folderId, transfer) => invoke("copy_dropped", { folderId, transfer: transfer ?? null }),
   moveDropped: (folderId, transfer) => invoke("move_dropped", { folderId, transfer: transfer ?? null }),
   stopTransfer: (transfer) => invoke("stop_transfer", { transfer }),

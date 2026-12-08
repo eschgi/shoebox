@@ -1,27 +1,34 @@
 //! Windows: the regional format, the known folders with the names Explorer gives them in Windows' language
-//! (*Bilder*, *Immagini*), and the current user's startup entries.
+//! (*Bilder*, *Immagini*), the current user's startup entries, and drag and drop with Explorer: the Shell's own drag of
+//! files out of the window, and the keys held while Explorer drags into it.
 
 use std::ffi::{OsString, c_void};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
 use shoebox_core::{SuggestedFolder, SuggestedFolderKind};
+use windows::Win32::Foundation::HWND;
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR};
 use windows::Win32::Globalization::GetUserDefaultLocaleName;
+use windows::Win32::System::Com::IDataObject;
 use windows::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoTaskMemFree, CoUninitialize, IBindCtx,
 };
+use windows::Win32::System::Ole::{DROPEFFECT_COPY, DROPEFFECT_MOVE, IDropSource, OleInitialize, OleUninitialize};
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_ROUTINE_FLAGS, REG_SZ, REG_VALUE_TYPE,
     RRF_RT_REG_BINARY, RRF_RT_REG_SZ, RegCloseKey, RegCreateKeyExW, RegDeleteKeyValueW, RegGetValueW, RegSetValueExW,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_MENU, VK_SHIFT};
+use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
-    FOLDERID_Pictures, FOLDERID_Videos, IShellItem, KF_FLAG_DEFAULT, SHCreateItemFromParsingName, SHGetKnownFolderItem,
+    BHID_DataObject, FOLDERID_Pictures, FOLDERID_Videos, ILCreateFromPathW, ILFree, IShellItem, KF_FLAG_DEFAULT,
+    SHCreateItemFromParsingName, SHCreateShellItemArrayFromIDLists, SHDoDragDrop, SHGetKnownFolderItem,
     SIGDN_FILESYSPATH, SIGDN_NORMALDISPLAY,
 };
 use windows::core::{GUID, PCWSTR, PWSTR};
 
-use super::StartupEntry;
+use super::{Keys, StartupEntry};
 
 /// Where Windows keeps the current user's startup entries, and what its *Startup apps* noted about each.
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -303,6 +310,65 @@ fn delete_value(key: &str, name: &str) -> std::io::Result<()> {
         return Ok(());
     }
     os_result(deleted)
+}
+
+pub fn keys_held() -> Keys {
+    // SAFETY: no pointers; the high bit says the key is down now.
+    let down = |key: VIRTUAL_KEY| unsafe { GetAsyncKeyState(i32::from(key.0)) } < 0;
+    Keys {
+        ctrl: down(VK_CONTROL),
+        shift: down(VK_SHIFT),
+        alt: down(VK_MENU),
+    }
+}
+
+pub fn drag_out(window: isize, paths: &[PathBuf], moving: bool) -> std::io::Result<()> {
+    // The window's thread has OLE set up for the drops from Explorer; this only counts one more use of it, and fails
+    // on a thread set up multithreaded, where no drag can start.
+    // SAFETY: no pointers.
+    unsafe { OleInitialize(None) }?;
+    let dragged = drag_out_with_ole(window, paths, moving);
+    // SAFETY: balances the `OleInitialize` above, on the same thread.
+    unsafe { OleUninitialize() };
+    dragged
+}
+
+fn drag_out_with_ole(window: isize, paths: &[PathBuf], moving: bool) -> std::io::Result<()> {
+    let wide_paths: Vec<Vec<u16>> = paths
+        .iter()
+        .map(|path| path.as_os_str().encode_wide().chain(std::iter::once(0)).collect())
+        .collect();
+    // SAFETY: NUL-terminated paths; each list made is freed below.
+    let lists: Vec<*mut ITEMIDLIST> = wide_paths
+        .iter()
+        .map(|path| unsafe { ILCreateFromPathW(PCWSTR(path.as_ptr())) })
+        .collect();
+    let dragged = (|| {
+        if lists.is_empty() || lists.iter().any(|list| list.is_null()) {
+            return Err(std::io::Error::from(std::io::ErrorKind::NotFound));
+        }
+        let lists: Vec<*const ITEMIDLIST> = lists.iter().map(|list| list.cast_const()).collect();
+        // The Shell's own data object of these items, as Explorer drags them: their paths, their picture, and the
+        // copy or move done by Explorer on a thread of its own, so that the drop does not wait for it.
+        // SAFETY: item ID lists made above, alive until freed below.
+        let items = unsafe { SHCreateShellItemArrayFromIDLists(&lists) }?;
+        // SAFETY: a valid array; no bind context.
+        let data: IDataObject = unsafe { items.BindToHandler(None::<&IBindCtx>, &BHID_DataObject) }?;
+        // Only the one effect Shoebox decided: Explorer cannot change it with its own Ctrl and Shift, and falls back
+        // to it for every other key, as it does for files on a disc, which it can only copy.
+        let effect = if moving { DROPEFFECT_MOVE } else { DROPEFFECT_COPY };
+        // SAFETY: the window's handle, on its thread; the Shell's own drop source, which drops where the left button
+        // is let go and stops on Esc.
+        unsafe { SHDoDragDrop(Some(HWND(window as *mut c_void)), &data, None::<&IDropSource>, effect) }?;
+        Ok(())
+    })();
+    for list in lists {
+        if !list.is_null() {
+            // SAFETY: made by `ILCreateFromPathW`, freed once.
+            unsafe { ILFree(Some(list.cast_const())) };
+        }
+    }
+    dragged
 }
 
 fn os_result(result: WIN32_ERROR) -> std::io::Result<()> {

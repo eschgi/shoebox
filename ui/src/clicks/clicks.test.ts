@@ -3,15 +3,25 @@ import {
   choose,
   clickAct,
   dragAct,
+  dropAct,
   EXPLORER_CLICKS,
   holdAct,
+  keyChanging,
   menuAct,
+  NO_KEYS,
+  outAct,
   PHONE_CLICKS,
   spaceAct,
   type ClickKeys,
 } from "./clicks";
+import type { DragKeys } from "../api/backend";
 
 const plain: ClickKeys = { ctrl: false, shift: false, touch: false };
+
+/** These keys held while dragging, the rest not. */
+function keys(held: Partial<DragKeys>): DragKeys {
+  return { ...NO_KEYS, ...held };
+}
 
 describe("clickAct", () => {
   it("selects with one click and leaves opening to the double-click, as in Explorer", () => {
@@ -78,13 +88,42 @@ describe("the other ways", () => {
   });
 
   it("drags as set, Ctrl copying and Shift moving whatever is set", () => {
-    expect(dragAct(EXPLORER_CLICKS, { ctrl: false, shift: false })).toBe("move");
+    expect(dragAct(EXPLORER_CLICKS, NO_KEYS)).toBe("move");
     const copying = { ...EXPLORER_CLICKS, drag: "copy" as const };
-    expect(dragAct(copying, { ctrl: false, shift: false })).toBe("copy");
-    expect(dragAct(copying, { ctrl: false, shift: true })).toBe("move");
+    expect(dragAct(copying, NO_KEYS)).toBe("copy");
+    expect(dragAct(copying, keys({ shift: true }))).toBe("move");
     const asking = { ...EXPLORER_CLICKS, drag: "ask" as const };
-    expect(dragAct(asking, { ctrl: false, shift: false })).toBe("ask");
-    expect(dragAct(asking, { ctrl: true, shift: false })).toBe("copy");
+    expect(dragAct(asking, NO_KEYS)).toBe("ask");
+    expect(dragAct(asking, keys({ ctrl: true }))).toBe("copy");
+    // Alt means nothing unless it is the key set.
+    expect(dragAct(EXPLORER_CLICKS, keys({ alt: true }))).toBe("move");
+  });
+
+  it("lets the one key set do the other of what is set, for every drag", () => {
+    const alt = { ...EXPLORER_CLICKS, dragKey: "alt" as const };
+    expect(dragAct(alt, keys({ alt: true }))).toBe("copy");
+    // Ctrl and Shift then change nothing.
+    expect(dragAct(alt, keys({ ctrl: true }))).toBe("move");
+    expect(dragAct(alt, keys({ shift: true }))).toBe("move");
+    expect(dragAct({ ...alt, drag: "ask" }, keys({ alt: true }))).toBe("ask");
+    const shift = { ...EXPLORER_CLICKS, dragKey: "shift" as const, fromExplorer: "move" as const };
+    expect(dropAct(shift, NO_KEYS)).toBe("move");
+    expect(dropAct(shift, keys({ shift: true }))).toBe("copy");
+    expect(keyChanging("move", "shift", keys({ shift: true }))).toBe("shift");
+    expect(keyChanging("ask", "shift", keys({ shift: true }))).toBeNull();
+    expect(keyChanging("copy", "ctrlShift", keys({ ctrl: true }))).toBeNull();
+    expect(keyChanging("copy", "ctrlShift", keys({ shift: true }))).toBe("shift");
+  });
+
+  it("moves into Explorer unless set to copy, and the key held as it leaves the window changes it", () => {
+    expect(outAct(EXPLORER_CLICKS, NO_KEYS)).toBe("move");
+    expect(outAct(EXPLORER_CLICKS, keys({ ctrl: true }))).toBe("copy");
+    expect(dropAct(EXPLORER_CLICKS, NO_KEYS)).toBe("move");
+    const copying = { ...EXPLORER_CLICKS, toExplorer: "copy" as const };
+    expect(outAct(copying, NO_KEYS)).toBe("copy");
+    expect(outAct(copying, keys({ shift: true }))).toBe("move");
+    expect(outAct({ ...copying, dragKey: "ctrl" }, keys({ ctrl: true }))).toBe("move");
+    expect(outAct({ ...copying, dragKey: "alt" }, keys({ shift: true }))).toBe("copy");
   });
 });
 

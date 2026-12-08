@@ -4,6 +4,16 @@ import type { Dictionary } from "./en";
 import type { Formatter } from "./format";
 import type { ItemKind } from "../api/types";
 
+/** Der Name einer Taste, die das Ziehen ändert. */
+function keyName(which: string): string {
+  return which === "alt" ? "Alt" : which === "shift" ? "Umschalt" : "Strg";
+}
+
+/** Was das Ziehen tut, als Verb. */
+function dragVerb(mode: string): string {
+  return mode === "copy" ? "kopieren" : mode === "ask" ? "fragen" : "verschieben";
+}
+
 function thing(kind: ItemKind): string {
   return kind === "video" ? "Video" : "Foto";
 }
@@ -223,19 +233,29 @@ export function makeDe(f: Formatter): Dictionary {
     dragMoveTo: (name) => `Nach ${name} verschieben`,
     dragCopyTo: (name) => `Nach ${name} kopieren`,
     dragAskTo: (name) => `Nach ${name} verschieben oder kopieren`,
-    dragHint: (mode, held) => {
-      if (held === "ctrl") {
-        return mode === "ask" ? "Ohne Strg: fragen" : "Ohne Strg: verschieben";
+    dragHint: (mode, key, held) => {
+      if (held) {
+        return `Ohne ${keyName(held)}: ${dragVerb(mode)}`;
       }
-      if (held === "shift") {
-        return mode === "ask" ? "Ohne Umschalt: fragen" : "Ohne Umschalt: kopieren";
+      if (key === "ctrlShift") {
+        return mode === "move"
+          ? "Strg: stattdessen kopieren"
+          : mode === "copy"
+            ? "Umschalt: stattdessen verschieben"
+            : "Strg: kopieren · Umschalt: verschieben";
       }
-      return mode === "move"
-        ? "Strg: stattdessen kopieren"
-        : mode === "copy"
-          ? "Umschalt: stattdessen verschieben"
-          : "Strg: kopieren · Umschalt: verschieben";
+      return mode === "ask" ? null : `${keyName(key)}: stattdessen ${mode === "move" ? "kopieren" : "verschieben"}`;
     },
+    dragOut: (act) =>
+      act === "move" ? "Aus dem Fenster: in den Explorer verschieben" : "Aus dem Fenster: in den Explorer kopieren",
+    dragOpensFolders: "Hier halten, um Ordner zu öffnen",
+    dropChooseFolder: (mode) =>
+      mode === "copy"
+        ? "Ablegen, dann den Ordner wählen, in den es kopiert wird"
+        : mode === "move"
+          ? "Ablegen, dann den Ordner wählen, in den es verschoben wird"
+          : "Ablegen, dann einen Ordner wählen",
+    dropWhichFolder: "In welchen Ordner?",
     dragIntoItself: "Ein Ordner kann nicht in sich selbst",
     dragAlreadyHere: "Schon hier",
     dragOntoFolder: "Auf einen Ordner im Baum oder die Kachel eines Ordners",
@@ -585,7 +605,12 @@ export function makeDe(f: Formatter): Dictionary {
       circles: { label: "Der Kreis auf jeder Kachel", detail: "Ein Klick darauf wählt eines dazu oder ab" },
       emptyClickClears: { label: "Ein Klick, wo nichts ist", detail: "Hebt die Auswahl auf" },
       drag: { label: "Auf einen Ordner ziehen", detail: "Eine Kachel oder einen Ordner des Baums" },
-      fromExplorer: { label: "Aus dem Explorer abgelegt", detail: "Dateien und Ordner von außerhalb von Shoebox" },
+      fromExplorer: {
+        label: "Aus dem Explorer abgelegt",
+        detail: "Dateien und Ordner von außerhalb von Shoebox, auf jeder Seite",
+      },
+      toExplorer: { label: "In den Explorer gezogen", detail: "Aus dem Fenster auf einen Ordner oder den Desktop" },
+      dragKey: { label: "Die Taste, die es ändert", detail: "Beim Ziehen gehalten, oder wenn es das Fenster verlässt" },
       tap: { label: "Tippen", detail: "Mit dem Finger oder einem Stift" },
       touchHold: { label: "Berühren und halten", detail: "Ein Finger auf einer Kachel gehalten" },
     },
@@ -603,11 +628,17 @@ export function makeDe(f: Formatter): Dictionary {
       underPointer: "Unter dem Zeiger",
       always: "Immer",
       never: "Nie",
-      moveCtrlCopies: "Verschiebt · Strg kopiert",
-      copyShiftMoves: "Kopiert · Umschalt verschiebt",
+      moves: "Verschiebt",
+      copies: "Kopiert",
       askEachTime: "Fragt jedes Mal",
       copyIn: "Kopiert es hinein",
       moveIn: "Verschiebt es hinein",
+      copyThere: "Kopiert es dorthin",
+      moveThere: "Verschiebt es dorthin",
+      ctrlShift: "Strg kopiert · Umschalt verschiebt",
+      ctrl: "Strg",
+      shift: "Umschalt",
+      alt: "Alt",
     },
     clicksFixed:
       "Was auch eingestellt ist: Ein Doppelklick öffnet, Strg + Klick wählt eines dazu oder ab, Umschalt + Klick wählt alles dazwischen aus, die Eingabetaste öffnet, was den Fokus hat, und die Leertaste wählt es aus. Wie schnell ein Doppelklick ist, legt Windows fest.",

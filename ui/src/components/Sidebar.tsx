@@ -52,6 +52,7 @@ function NavRow({
   count,
   dot,
   active,
+  dropOpen,
   onClick,
 }: {
   icon: ReactNode;
@@ -60,10 +61,18 @@ function NavRow({
   /** A green dot that says the page's thing is on, with its words for a screen reader. */
   dot?: string;
   active: boolean;
+  /** A drag resting on it opens the page (`data-drop-open`). */
+  dropOpen?: boolean;
   onClick(): void;
 }) {
   return (
-    <button type="button" className="nav-row" aria-current={active ? "page" : undefined} onClick={onClick}>
+    <button
+      type="button"
+      className="nav-row"
+      aria-current={active ? "page" : undefined}
+      data-drop-open={dropOpen || undefined}
+      onClick={onClick}
+    >
       <span className="nav-icon">{icon}</span>
       <span className="nav-label">{label}</span>
       {count && <span className="nav-count">{count}</span>}
@@ -344,6 +353,7 @@ export function Sidebar({ onSearch }: { onSearch(): void }) {
           icon={<FolderTree size={18} strokeWidth={2} />}
           label={t.foldersPage}
           active={route.page === "folders"}
+          dropOpen
           onClick={() => navigate({ page: "folders" })}
         />
         <NavRow

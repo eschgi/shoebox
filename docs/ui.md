@@ -123,15 +123,27 @@ the repository; what was decided is written down here.
   in Folders*, from the timeline, the viewer, the search or From phone, opens the folder with what it showed selected
   and in view. A folder with nothing in it says *Nothing in this folder*. What is selected, a tile pressed, or a
   folder's row in the tree, dragged onto a folder (a row of the tree, a subfolder's tile, or the folder shown) moves
-  there, as in Explorer; with Ctrl it is copied and with Shift moved, whatever is set. Set to *Copies · Shift moves* a
-  drag copies; set to *Asks each time*, a menu where it is dropped asks: *Saved Pictures into Videos*, *Move here* (in
-  bold), *Copy here*, *Cancel*. Beside the pointer go its thumbnails with how many, and what a drop does: *Move to
+  there, as in Explorer; with Ctrl it is copied and with Shift moved. Set to *Copies* a drag copies; set to *Asks each
+  time*, a menu where it is dropped asks: *Saved Pictures into Videos*, *Move here* (in bold), *Copy here*, *Cancel*.
+  *The key that changes it* may instead be one key, Ctrl, Shift or Alt, that does the other of what is set (asking stays
+  asking), for every drag below too. Beside the pointer go its thumbnails with how many, and what a drop does: *Move to
   Trips* (*Ctrl: copy instead*), *Copy to Trips* (*Shift: move instead*), *Move or copy to Trips* (*Ctrl: copy · Shift:
-  move*), *A folder cannot go into itself*, *Already here*, or *Onto a folder in the tree, or a folder's tile*; the
-  folder under it is marked in the accent. Held over a closed folder of the tree for a moment, it opens; near the edge
-  of the tree or the grid, they scroll; Esc cancels. A library folder is not dragged. Files and folders dragged from
-  Explorer onto a folder are copied in (*Copy to Screenshots*, then *Copied what you dropped to …*), moved in (*Moved
-  what you dropped to …*), or a menu asks, as *Dropped from Explorer* says.
+  move*), with the key held *Without Ctrl: move*, *A folder cannot go into itself*, *Already here*, or *Onto a folder in
+  the tree, or a folder's tile*; the folder under it is marked in the accent. Held over a closed folder of the tree for
+  a moment, it opens; near the edge of the tree or the grid, they scroll; Esc cancels. A library folder is not dragged.
+- **Dragging with Explorer**, on every page (the timeline, albums, the search's results and Folders). A tile, or what is
+  selected, dragged out of the window goes on as Windows' own drag (on Windows; elsewhere it stays in the window), with
+  Windows' picture of it: Explorer copies it into the folder or onto the desktop where it is dropped, or moves it there,
+  as *Dragged to Explorer* says (*Moves it there* by default) and as the key set says, held as it leaves the window
+  (*Out of the window: move to Explorer*, *Ctrl: copy instead*): decided then, so that Explorer's own keys do not
+  change it. Explorer does the copy or the move, with its own progress and its own question where a name is taken;
+  watching the folders shows the library what changed. Files and folders dragged from Explorer onto a folder are moved
+  in (*Move to Screenshots*, then *Moved what you dropped to …*, by default), copied in (*Copied what you dropped to …*),
+  or a menu asks, as *Dropped from Explorer* says and as the key set says, held when they are dropped (the window reads it from
+  Windows). On a page without folders a folder's album takes them into its folder; elsewhere they are dropped anywhere
+  (*Drop it, then choose the folder to move it into*) and a menu asks *Into which folder?* among the library folders.
+  Held over *Folders* in the sidebar for a moment (*Hold here to open Folders*), a drag from any page, Shoebox's or
+  Explorer's, opens the page Folders, to drop it on a folder there.
 - **Shoebox's menu**, at the pointer: a right-click on a tile (unless set to select), the menu key or Shift+F10, a press
   held or a finger held where set so. It is for the tile, which it selects alone first unless it is selected, or for all
   that is selected with it, as in Explorer. For a photo or a video: *Open* (in bold, with *Enter*), *Slideshow from
@@ -193,9 +205,10 @@ the repository; what was decided is written down here.
   *Adds or takes away*, *Still opens*), *Press and hold* (*Selects it*, *Opens the menu*, *Nothing*) and, unless
   *Nothing*, *How long to hold* (*Short* 0.3 s, *Normal* 0.5 s, *Long* 0.8 s), *Right-click* (*Opens the menu*, *Selects
   it*), *The circle on each tile* (*Under the pointer*, *Always*, *Never*) and *A click where there is nothing* (a
-  switch, *Clears the selection*); under *Dragging* *Dragging onto a folder* (*Moves · Ctrl copies*, *Copies · Shift
-  moves*, *Asks each time*) and *Dropped from Explorer* (*Copies it in*, *Moves it in*, *Asks each time*); under *On a
-  touchscreen* *A tap* (*Selects it*, *Opens it*) and *Touch and hold* (*Selects it*, *Opens the menu*). A choice
+  switch, *Clears the selection*); under *Dragging* *Dragging onto a folder* (*Moves*, *Copies*, *Asks each time*),
+  *Dropped from Explorer* (*Copies it in*, *Moves it in*, *Asks each time*), on Windows *Dragged to Explorer* (*Copies
+  it there*, *Moves it there*) and *The key that changes it* (*Ctrl copies · Shift moves*, *Ctrl*, *Shift*, *Alt*); under
+  *On a touchscreen* *A tap* (*Selects it*, *Opens it*) and *Touch and hold* (*Selects it*, *Opens the menu*). A choice
   changed makes the preset *My own*, or the preset it now matches. Below them what holds whatever is set: a double-click
   opens, Ctrl + click adds or takes away one, Shift + click selects all between, Enter opens and Space selects. Under
   the presets *Try it*: what is set in a line (*One click selects, a double-click opens*), four tiles (*Alps.jpg* and
@@ -224,7 +237,8 @@ the repository; what was decided is written down here.
 | Right-click, the menu key, Shift+F10 | Shoebox's menu for the tile, or for all that is selected with it; a right-click selects instead where set so |
 | Press and hold, touch and hold | as set: selects the tile, or opens Shoebox's menu; the mouse's does nothing by default |
 | Click where there is nothing | clears the selection, unless set otherwise |
-| Drag onto a folder (Folders) | moves what is selected, or the tile dragged, into it, copies it, or asks, as set; Ctrl copies and Shift moves; Esc cancels |
+| Drag onto a folder (Folders) | moves what is selected, or the tile dragged, into it, copies it, or asks, as set; Ctrl copies and Shift moves, or the key set does the other; Esc cancels |
+| Drag out of the window (every page) | Explorer copies it where it is dropped, or moves it, as set and as the key held as it leaves the window says |
 | F2 | renames the one item, file or folder selected |
 | Ctrl+Shift+C | copies the paths of what is selected, one a line (*Strg+Umschalt+C*, *Ctrl+Maiusc+C*) |
 | Ctrl+A, Esc | selects everything shown, files and subfolders too; clears the selection (in the viewer: back to the timeline) |
@@ -326,6 +340,7 @@ in every language, though Italian writes its weekdays and months small inside a 
 | *Arrivals*, delivery | *Angekommen*, Lieferung | *Arrivi*, consegna | what arrived this week; the files a phone chose at once |
 | *Copy to…* | *Kopieren nach…* | *Copia in…* | copies the selection into a folder |
 | *Move here*, *Copy here* | *Hierher verschieben*, *Hierher kopieren* | *Sposta qui*, *Copia qui* | the choices where a folder is chosen, and where a drop asks |
+| *Dropped from Explorer*, *Dragged to Explorer*, *The key that changes it* | *Aus dem Explorer abgelegt*, *In den Explorer gezogen*, *Die Taste, die es ändert* | *Rilasciato da Esplora file*, *Trascinato in Esplora file*, *Il tasto che lo cambia* | the drags with Explorer, in Settings; Ctrl, Shift and Alt are *Strg*, *Umschalt*, *Alt* and *Ctrl*, *Maiusc*, *Alt* |
 | *Copy path* | *Pfad kopieren* | *Copia il percorso* | puts the paths of what is selected on the clipboard |
 | *General*, *Library*, *Storage* | *Allgemein*, *Bibliothek*, *Speicher* | *Generale*, *Raccolta*, *Archiviazione* | Settings' tabs, with *Clicks and selection*, *From phone* and *Appearance* |
 | *Clicks and selection*, *As in Explorer*, *As on a phone*, *My own* | *Klicken und Auswählen*, *Wie im Explorer*, *Wie auf dem Handy*, *Eigene* | *Clic e selezione*, *Come in Esplora file*, *Come sul telefono*, *Personalizzate* | how a click, a press and a drag work, in Settings, and its presets |

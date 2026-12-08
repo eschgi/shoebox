@@ -4,6 +4,7 @@
 
 import { Check, Folder } from "lucide-react";
 import { useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { canDragOut } from "../api/backend";
 import type { ClickPreset, ClickSettings } from "../api/types";
 import {
   choose,
@@ -19,7 +20,7 @@ import {
 import { holdPress } from "../clicks/press";
 import { FileKindIcon } from "../files/kinds";
 import { useI18n } from "../i18n/i18n";
-import { useSettings } from "../state/app";
+import { useSettings, useSystem } from "../state/app";
 import { tileEvents, type CellHandlers, type Pressed } from "../timeline/Cells";
 import { fileKey, isFileKey } from "../timeline/model";
 
@@ -236,6 +237,7 @@ function Row({ choice, children }: { choice: Choice; children: ReactNode }) {
 export function ClicksCard() {
   const { t, f } = useI18n();
   const { settings, update } = useSettings();
+  const dragsOut = canDragOut(useSystem().platform);
   const clicks = settings.clicks;
   const set = <K extends Choice>(key: K, value: ClickSettings[K]) => update({ clicks: choose(clicks, key, value) });
   const pickPreset = (preset: ClickPreset) =>
@@ -349,14 +351,25 @@ export function ClicksCard() {
           </Row>
           <h3 className="clicks-group">{t.clickGroups.dragging}</h3>
           {segments("drag", [
-            ["move", o.moveCtrlCopies],
-            ["copy", o.copyShiftMoves],
+            ["move", o.moves],
+            ["copy", o.copies],
             ["ask", o.askEachTime],
           ])}
           {segments("fromExplorer", [
             ["copy", o.copyIn],
             ["move", o.moveIn],
             ["ask", o.askEachTime],
+          ])}
+          {dragsOut &&
+            segments("toExplorer", [
+              ["copy", o.copyThere],
+              ["move", o.moveThere],
+            ])}
+          {segments("dragKey", [
+            ["ctrlShift", o.ctrlShift],
+            ["ctrl", o.ctrl],
+            ["shift", o.shift],
+            ["alt", o.alt],
           ])}
           <h3 className="clicks-group">{t.clickGroups.touch}</h3>
           {segments("tap", selectOrOpen)}

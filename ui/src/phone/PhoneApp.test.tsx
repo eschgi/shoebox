@@ -12,7 +12,7 @@ const INFO: PhoneInfo = {
   password: false,
   allowed: true,
   chunkSize: 20 * 1024 * 1024,
-  version: "0.1.0",
+  version: "0.1.1",
 };
 
 /** A sender that sends nothing: the test sets what it would show. */

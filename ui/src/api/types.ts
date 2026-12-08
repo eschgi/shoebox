@@ -237,10 +237,16 @@ export type HoldTime = "short" | "normal" | "long";
 export type RightClick = "menu" | "select";
 /** When the circle on each tile shows: under the pointer (and on every tile while something is selected), always, never. */
 export type Circles = "hover" | "always" | "never";
-/** What a drag onto a folder does: moves (Ctrl copies), copies (Shift moves), or asks. */
+/** What a drag onto a folder does, unless the key that changes it is held: moves, copies, or asks. */
 export type DragMode = "move" | "copy" | "ask";
-/** What files and folders dropped from Explorer do. */
+/** What files and folders dropped from Explorer do, unless the key that changes it is held. */
 export type DropMode = "copy" | "move" | "ask";
+/** What is dragged out of the window into a folder of Explorer does, unless the key that changes it is held: Explorer
+ * copies or moves it, and cannot ask. */
+export type OutMode = "copy" | "move";
+/** The key that, held while dragging, changes what a drop does: Ctrl copies and Shift moves, as in Explorer; or one key
+ * that does the other of what is set. */
+export type DragKey = "ctrlShift" | "ctrl" | "shift" | "alt";
 export type TouchHold = "select" | "menu";
 
 /** How clicks, presses and drags work on the tiles of every page: a preset, and every choice behind it. */
@@ -258,8 +264,11 @@ export interface ClickSettings {
   circles: Circles;
   /** Whether a click where there is nothing clears the selection. */
   emptyClickClears: boolean;
+  /** A drag onto a folder, a drop from Explorer, a drag out into Explorer, and the key that changes each. */
   drag: DragMode;
   fromExplorer: DropMode;
+  toExplorer: OutMode;
+  dragKey: DragKey;
   /** A tap, and a finger held, on a touchscreen. */
   tap: TileClick;
   touchHold: TouchHold;

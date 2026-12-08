@@ -78,6 +78,10 @@ export interface Backend {
   copyDropped(folderId: number, transfer?: number): Promise<CopyReport>;
   /** Moves what was last dropped onto the window from Explorer into a folder of the library. */
   moveDropped(folderId: number, transfer?: number): Promise<MoveReport>;
+  /** Drags a selection out of the window into Explorer, which copies it into the folder it is dropped on, or moves it
+   * there with `moving`; settled once it is dropped or the drag is cancelled. The left mouse button must still be down:
+   * the drag that left the window goes on as Windows' own. Windows only (`canDragOut`). */
+  dragOut(selection: Selection, moving: boolean): Promise<void>;
   /** Stops a copy or a move started with this transfer id: it stops between files and keeps what it did. */
   stopTransfer(transfer: number): Promise<void>;
   /** Moves items, files and folders to the Recycle Bin; returns how many went. */
@@ -174,6 +178,20 @@ export interface ExplorerDrag {
   kind: "enter" | "over" | "drop" | "leave";
   x: number;
   y: number;
-  /** How many files and folders, as Explorer gives them. */
+  /** How many files and folders, as Explorer gives them; 0 where it does not tell. */
   count: number;
+  /** The keys held, which the window reads from Windows: the WebView is told none while Explorer drags. */
+  keys: DragKeys;
+}
+
+/** The keys held while dragging. */
+export interface DragKeys {
+  ctrl: boolean;
+  shift: boolean;
+  alt: boolean;
+}
+
+/** Whether a drag can leave the window into Explorer: Windows' own drag of files, on Windows alone. */
+export function canDragOut(platform: string): boolean {
+  return platform === "windows";
 }

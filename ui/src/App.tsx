@@ -11,6 +11,7 @@ import { trackFirstPresses } from "./components/doubleClick";
 import { Sidebar } from "./components/Sidebar";
 import { ToastHost } from "./components/ToastHost";
 import { resolveLanguage } from "./i18n/format";
+import { DragProvider } from "./folders/drag";
 import { TransferCard, TransfersProvider } from "./folders/transfers";
 import { createI18n, I18nProvider, useI18n } from "./i18n/i18n";
 import { AlbumPage } from "./pages/AlbumPage";
@@ -193,7 +194,9 @@ function Shell() {
       {settings.firstRunDone ? (
         <NavigationProvider>
           <TransfersProvider>
-            <Library />
+            <DragProvider>
+              <Library />
+            </DragProvider>
             <TransferCard />
           </TransfersProvider>
           <ToastHost />

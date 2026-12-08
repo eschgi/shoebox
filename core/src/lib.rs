@@ -1352,6 +1352,28 @@ impl Library {
         Ok(folders::absolute(&library_folder.path, &relative))
     }
 
+    /// The paths of a selection's items, files and folders, in that order, for a drag out of the window into
+    /// Explorer, which then copies or moves them itself. A library folder itself is left out, as Shoebox never moves
+    /// one, and so is what the library does not know or is no longer on the disk.
+    pub fn paths_of(&self, selection: &Selection) -> Result<Vec<PathBuf>> {
+        let mut paths: Vec<PathBuf> = self
+            .inner
+            .item_paths(&selection.items)?
+            .into_iter()
+            .chain(self.inner.paths("file", &selection.files)?)
+            .filter_map(|(_, path)| path)
+            .collect();
+        for &id in &selection.folders {
+            if let Ok((library_folder, relative)) = self.inner.folder_place(id)
+                && !relative.is_empty()
+            {
+                paths.push(folders::absolute(&library_folder.path, &relative));
+            }
+        }
+        paths.retain(|path| path.exists());
+        Ok(paths)
+    }
+
     /// A file's thumbnail as the system makes it (a PDF's first page, a document's), made each time it is asked for:
     /// `None` where the system makes none.
     pub fn file_thumbnail(&self, id: i64, size: ThumbnailSize) -> Result<Option<Thumbnail>> {

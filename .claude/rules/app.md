@@ -9,7 +9,8 @@ paths:
   commands (`src/commands.rs`, each on the blocking pool through `with_library`), forwards the core's events
   (`index-status`, `library-changed`, `receive-status`; `close-requested` the first time the window closes into the
   notification area; `transfer-progress` for a copy or a move the UI follows, `src/transfers.rs`, which also stops one
-  and keeps what was last dropped from Explorer for `copy_dropped` and `move_dropped`) and serves thumbnails over
+  and keeps what was last dropped from Explorer for `copy_dropped` and `move_dropped`; `explorer-drag`, the window's
+  drag and drop from Explorer with the keys held, `platform::keys_held`) and serves thumbnails over
   `thumb` (`src/thumbnail_protocol.rs`: `/<item id>`, and `/file/<id>` for a file that is no photo or video). It sets up
   receiving (`src/receiving.rs`: the port, 27330 or 27331 in a development build, the default upload folder and files
   folder, `Pictures\From phone` and `Downloads\From phone` in the UI's language, the phone's page from the program's own
@@ -41,6 +42,9 @@ paths:
   (`tauri::ipc::Request`) and the item and the moment in its headers (`item-id`, `position-ms`), so that a frame of 4K
   is not sent as JSON; `open_codec_page` opens the Microsoft Store at an extension's page, or Settings at Windows'
   optional features, by fixed addresses, never one from the UI.
+- A drag out of the window into Explorer is `drag_out`: the Shell's own `SHDoDragDrop` of the Shell's data object
+  (`platform::drag_out`), on the window's thread (`run_on_main_thread`), offering the one effect the UI decided. Explorer
+  copies or moves; Shoebox deletes nothing after it.
 - Windows' own calls live in `src/platform/windows.rs` behind `#[cfg(windows)]`, with the other platforms' stand-ins in
   `src/platform/mod.rs`. Lint them for Windows before pushing:
   `cargo clippy -p shoebox --target x86_64-pc-windows-gnu --all-targets -- -D warnings` (MinGW); CI builds with MSVC.

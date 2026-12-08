@@ -5,6 +5,16 @@ import type { Formatter } from "./format";
 import type { ItemKind } from "../api/types";
 
 /** A participle that agrees with what a selection holds: elemento and file are masculine, cartella feminine. */
+/** Il nome di un tasto che cambia il trascinamento. */
+function keyName(which: string): string {
+  return which === "alt" ? "Alt" : which === "shift" ? "Maiusc" : "Ctrl";
+}
+
+/** Cosa fa il trascinamento, come verbo. */
+function dragVerb(mode: string): string {
+  return mode === "copy" ? "copia" : mode === "ask" ? "chiedi" : "sposta";
+}
+
 function agreeing(stem: string, itemCount: number, fileCount: number, folderCount: number): string {
   return itemCount + fileCount + folderCount === 1
     ? `${stem}${folderCount === 1 ? "a" : "o"}`
@@ -237,15 +247,25 @@ export function makeIt(f: Formatter): Dictionary {
     dragMoveTo: (name) => `Sposta in ${name}`,
     dragCopyTo: (name) => `Copia in ${name}`,
     dragAskTo: (name) => `Sposta o copia in ${name}`,
-    dragHint: (mode, held) => {
-      if (held === "ctrl") {
-        return mode === "ask" ? "Senza Ctrl: chiedi" : "Senza Ctrl: sposta";
+    dragHint: (mode, key, held) => {
+      if (held) {
+        return `Senza ${keyName(held)}: ${dragVerb(mode)}`;
       }
-      if (held === "shift") {
-        return mode === "ask" ? "Senza Maiusc: chiedi" : "Senza Maiusc: copia";
+      if (key === "ctrlShift") {
+        return mode === "move" ? "Ctrl: copia invece" : mode === "copy" ? "Maiusc: sposta invece" : "Ctrl: copia · Maiusc: sposta";
       }
-      return mode === "move" ? "Ctrl: copia invece" : mode === "copy" ? "Maiusc: sposta invece" : "Ctrl: copia · Maiusc: sposta";
+      return mode === "ask" ? null : `${keyName(key)}: ${mode === "move" ? "copia" : "sposta"} invece`;
     },
+    dragOut: (act) =>
+      act === "move" ? "Fuori dalla finestra: sposta in Esplora file" : "Fuori dalla finestra: copia in Esplora file",
+    dragOpensFolders: "Tieni qui per aprire Cartelle",
+    dropChooseFolder: (mode) =>
+      mode === "copy"
+        ? "Rilascialo, poi scegli la cartella in cui copiarlo"
+        : mode === "move"
+          ? "Rilascialo, poi scegli la cartella in cui spostarlo"
+          : "Rilascialo, poi scegli una cartella",
+    dropWhichFolder: "In quale cartella?",
     dragIntoItself: "Una cartella non può andare dentro sé stessa",
     dragAlreadyHere: "Già qui",
     dragOntoFolder: "Su una cartella dell’albero o sul riquadro di una cartella",
@@ -598,7 +618,9 @@ export function makeIt(f: Formatter): Dictionary {
       circles: { label: "Il cerchio su ogni riquadro", detail: "Un clic lì ne aggiunge o ne toglie uno" },
       emptyClickClears: { label: "Un clic dove non c’è nulla", detail: "Annulla la selezione" },
       drag: { label: "Trascinare su una cartella", detail: "Un riquadro o una cartella dell’albero" },
-      fromExplorer: { label: "Rilasciato da Esplora file", detail: "File e cartelle da fuori Shoebox" },
+      fromExplorer: { label: "Rilasciato da Esplora file", detail: "File e cartelle da fuori Shoebox, su ogni pagina" },
+      toExplorer: { label: "Trascinato in Esplora file", detail: "Fuori dalla finestra, su una cartella o sul desktop" },
+      dragKey: { label: "Il tasto che lo cambia", detail: "Tenuto premuto trascinando, o quando lascia la finestra" },
       tap: { label: "Un tocco", detail: "Con un dito o una penna" },
       touchHold: { label: "Tocca e tieni premuto", detail: "Un dito tenuto su un riquadro" },
     },
@@ -616,11 +638,17 @@ export function makeIt(f: Formatter): Dictionary {
       underPointer: "Sotto il puntatore",
       always: "Sempre",
       never: "Mai",
-      moveCtrlCopies: "Sposta · Ctrl copia",
-      copyShiftMoves: "Copia · Maiusc sposta",
+      moves: "Sposta",
+      copies: "Copia",
       askEachTime: "Chiede ogni volta",
       copyIn: "Lo copia dentro",
       moveIn: "Lo sposta dentro",
+      copyThere: "Lo copia lì",
+      moveThere: "Lo sposta lì",
+      ctrlShift: "Ctrl copia · Maiusc sposta",
+      ctrl: "Ctrl",
+      shift: "Maiusc",
+      alt: "Alt",
     },
     clicksFixed:
       "Qualunque cosa sia impostata, un doppio clic apre, Ctrl + clic ne aggiunge o ne toglie uno, Maiusc + clic seleziona tutto ciò che sta in mezzo, Invio apre ciò che ha lo stato attivo e la barra spaziatrice lo seleziona. Quanto è rapido un doppio clic, lo decide Windows.",

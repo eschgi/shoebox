@@ -7,11 +7,11 @@
 // ?network=hotspot and ?password=1 (mockReceive.ts). The files that are no photo or video, the files folder's among
 // them, are mockFiles.ts.
 
-import type { Backend, ExplorerDrag, ThumbnailSize } from "./backend";
+import type { Backend, DragKeys, ExplorerDrag, ThumbnailSize } from "./backend";
 import { generateLibrary, type MockFolder, type MockItem, type MockLanguage, type MockLibrary } from "./mockLibrary";
 import { createMockFiles, fileKindOf, namesFor, type MockFile } from "./mockFiles";
 import { createMockReceiving } from "./mockReceive";
-import { EXPLORER_CLICKS } from "../clicks/clicks";
+import { EXPLORER_CLICKS, NO_KEYS } from "../clicks/clicks";
 import { validName } from "../folders/tree";
 import type {
   AlbumLink,
@@ -88,8 +88,14 @@ export interface MockBackend extends Backend {
   /** The files opened in their programs and shown in Explorer: their names, folders' paths, or received ids. */
   readonly filesOpened: readonly string[];
   readonly filesRevealed: readonly string[];
-  /** Files dropped from Explorer onto the window at a point, as the window tells it. */
-  explorerDrop(dropped: readonly { name: string; sizeBytes: number }[], at: { x: number; y: number }): void;
+  /** What was dragged out of the window into Explorer, and whether Explorer was to move it. */
+  readonly draggedOut: readonly { selection: Selection; moving: boolean }[];
+  /** Files dropped from Explorer onto the window at a point, as the window tells it, with these keys held. */
+  explorerDrop(
+    dropped: readonly { name: string; sizeBytes: number }[],
+    at: { x: number; y: number },
+    keys?: Partial<DragKeys>,
+  ): void;
 }
 
 /** The kinds of the menu Show that take files, and the kinds of file each takes. */
@@ -325,6 +331,11 @@ function drive(path: string): string {
 }
 
 /** Whether a browser's drag carries files from the desktop. */
+/** The keys a browser's drag tells, as the window reads them from Windows. */
+function keysOf(event: DragEvent): DragKeys {
+  return { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey, alt: event.altKey };
+}
+
 function carriesFiles(event: DragEvent): boolean {
   return event.dataTransfer?.types.includes("Files") ?? false;
 }
@@ -481,6 +492,7 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
   );
   const filesOpened: string[] = [];
   const filesRevealed: string[] = [];
+  const draggedOut: { selection: Selection; moving: boolean }[] = [];
   const emitReceive = (current: ReceiveStatus = receiving.status()) => {
     for (const listener of receiveListeners) {
       listener(structuredClone(current));
@@ -1504,7 +1516,7 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
   const browserDragOver = (event: DragEvent) => {
     if (carriesFiles(event)) {
       event.preventDefault();
-      tellExplorerDrag({ kind: "over", x: event.clientX, y: event.clientY, count: 0 });
+      tellExplorerDrag({ kind: "over", x: event.clientX, y: event.clientY, count: 0, keys: keysOf(event) });
     }
   };
   // In a browser, files dragged from the desktop stand in for Explorer's.
@@ -1516,14 +1528,20 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
       }
       depth += 1;
       if (depth === 1) {
-        tellExplorerDrag({ kind: "enter", x: event.clientX, y: event.clientY, count: event.dataTransfer?.items.length ?? 0 });
+        tellExplorerDrag({
+          kind: "enter",
+          x: event.clientX,
+          y: event.clientY,
+          count: event.dataTransfer?.items.length ?? 0,
+          keys: keysOf(event),
+        });
       }
     };
     const leave = (event: DragEvent) => {
       if (carriesFiles(event)) {
         depth = Math.max(0, depth - 1);
         if (depth === 0) {
-          tellExplorerDrag({ kind: "leave", x: 0, y: 0, count: 0 });
+          tellExplorerDrag({ kind: "leave", x: 0, y: 0, count: 0, keys: NO_KEYS });
         }
       }
     };
@@ -1534,7 +1552,7 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
       event.preventDefault();
       depth = 0;
       lastDrop = [...(event.dataTransfer?.files ?? [])].map((file) => ({ name: file.name, sizeBytes: file.size }));
-      tellExplorerDrag({ kind: "drop", x: event.clientX, y: event.clientY, count: lastDrop.length });
+      tellExplorerDrag({ kind: "drop", x: event.clientX, y: event.clientY, count: lastDrop.length, keys: keysOf(event) });
     };
     document.addEventListener("dragenter", enter);
     document.addEventListener("dragover", browserDragOver);
@@ -1569,6 +1587,9 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
     },
     get filesRevealed() {
       return filesRevealed;
+    },
+    get draggedOut() {
+      return draggedOut;
     },
     requestClose() {
       windowHidden = false;
@@ -1755,6 +1776,11 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
           stopped: true,
         }),
       ),
+    // A browser has no Explorer to drag into: what would go is written down, as the tests read it.
+    dragOut: (selection: Selection, moving: boolean) => {
+      draggedOut.push({ selection, moving });
+      return answer(() => undefined);
+    },
     copyDropped: (folderId: number, transfer?: number) =>
       placeDropped<CopyReport>(
         folderId,
@@ -2095,11 +2121,12 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
         stopBrowser?.();
       };
     },
-    explorerDrop: (dropped, at) => {
+    explorerDrop: (dropped, at, held) => {
       lastDrop = [...dropped];
-      tellExplorerDrag({ kind: "enter", ...at, count: dropped.length });
-      tellExplorerDrag({ kind: "over", ...at, count: dropped.length });
-      tellExplorerDrag({ kind: "drop", ...at, count: dropped.length });
+      const keys = { ...NO_KEYS, ...held };
+      tellExplorerDrag({ kind: "enter", ...at, count: dropped.length, keys });
+      tellExplorerDrag({ kind: "over", ...at, count: dropped.length, keys });
+      tellExplorerDrag({ kind: "drop", ...at, count: dropped.length, keys });
     },
   };
   return backend;

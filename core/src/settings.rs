@@ -83,7 +83,8 @@ mod tests {
     use super::*;
     use crate::db::{Db, Kind};
     use crate::model::{
-        ClickPreset, ClickSettings, DragMode, GroupBy, HoldAction, SortField, TileClick, TouchHold, WhileSelected,
+        ClickPreset, ClickSettings, DragKey, DragMode, GroupBy, HoldAction, OutMode, SortField, TileClick, TouchHold,
+        WhileSelected,
     };
 
     #[test]
@@ -184,6 +185,20 @@ mod tests {
             (clicks.preset, clicks.tap, clicks.drag),
             (ClickPreset::Own, TileClick::Open, DragMode::Move)
         );
+        // Dragging into Explorer and the key that changes a drag, which came later, too.
+        assert_eq!(
+            (clicks.to_explorer, clicks.drag_key),
+            (OutMode::Move, DragKey::CtrlShift)
+        );
+        connection
+            .execute(
+                "update setting set value = '{\"preset\":\"own\",\"toExplorer\":\"move\",\"dragKey\":\"alt\"}' \
+                 where key = 'clicks'",
+                [],
+            )
+            .unwrap();
+        let clicks = load(&connection).unwrap().clicks;
+        assert_eq!((clicks.to_explorer, clicks.drag_key), (OutMode::Move, DragKey::Alt));
         connection
             .execute(
                 "update setting set value = '{\"preset\":\"own\",\"drag\":\"link\"}' where key = 'clicks'",

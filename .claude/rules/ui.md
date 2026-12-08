@@ -50,10 +50,15 @@ paths:
   `Selection`. The viewer and the slideshow go through items alone (`order`), a range and Ctrl+A through everything
   shown (`selectable`). The operations and their dialogs are `src/folders/Operations.tsx` (`useOperations`), wherever
   they are offered.
-- Drag and drop on the page Folders is the pointer's (`src/folders/drag.tsx`), never the browser's: on Windows the
-  window takes the drag and drop of files from Explorer (`onExplorerDrag`, then `copyDropped` or `moveDropped` by the
-  folder's id, or a menu that asks, as set). A drop element names its folder (`data-drop-folder`, `data-drop-place`);
-  the drag's state is a small store, so that only the ghost follows the pointer. Copies and moves run as transfers
+- Drag and drop, on every page, is the pointer's (`src/folders/drag.tsx`, `DragProvider` around the pages), never the
+  browser's: on Windows the window takes the drag and drop of files from Explorer (`onExplorerDrag`, with the keys the
+  app reads from Windows, then `copyDropped` or `moveDropped` by the folder's id, or a menu that asks), and a drag that
+  leaves the window goes on as Windows' own into Explorer (`dragOut`, its effect decided as it leaves, `canDragOut`).
+  What each drag does is one pure decision in `src/clicks/clicks.ts` (`dragAct`, `dropAct`, `outAct`) from the
+  settings and the key set (`dragKey`). A drop element names its folder (`data-drop-folder`, `data-drop-place`), a page
+  tells the drag the rest (`useDropPage`: a closed folder that opens, the folder a page stands for), and a drag resting
+  on `data-drop-open` (Folders in the sidebar) opens the page Folders; the drag's state is a small store, so that only
+  the ghost follows the pointer. Copies and moves run as transfers
   (`src/folders/transfers.tsx`): the card at the bottom follows them by id and stops them.
 - A tile goes as Settings › *Clicks and selection* says (`settings.clicks`), Explorer's way by default: a tile tells
   what was done to it (`tileEvents` in `src/timeline/Cells.tsx`: a click, a double-click, Enter, Space, a press, a

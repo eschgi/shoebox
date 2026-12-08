@@ -193,7 +193,7 @@ build, and every sort under 90 ms (`core/tests/performance.rs`).
   the page *Folders* and *Copy to…*), `copy_to` and `move_to` (a selection of items, files and folders, and a folder or
   none, which asks with the system's picker, and a `transfer` id the UI follows), `copy_dropped` and `move_dropped`
   (what was last dropped onto the window from Explorer, into a folder by its id: the paths are the window's, never the
-  WebView's),
+  WebView's), `drag_out` (a selection dragged out of the window into Explorer, below),
   `stop_transfer`, `move_to_recycle_bin`, `rename`, `create_folder`, `reveal_in_explorer`,
   `reveal_file`, `reveal_folder`, `open_in_default_app`, `open_file`, `library_folders`, `pick_folder`,
   `add_library_folders`, `remove_library_folder`, `rescan_library_folder`, `count_folder`, `index_status`,
@@ -206,8 +206,19 @@ build, and every sort under 90 ms (`core/tests/performance.rs`).
   again and keeps its place; `video-progress`, a video being converted for the WebView, at most once a percent;
   `transfer-progress`, how far a copy or a move the UI follows is, by its id, at most every 120 ms and at its end. The
   window's own drop of files from Explorer (`WindowEvent::DragDrop`) keeps their paths for `copy_dropped` or
-  `move_dropped`, and reaches
-  the UI as `tauri://drag-enter`, `-over`, `-drop` and `-leave` with where the pointer is.
+  `move_dropped`, and reaches the UI as `explorer-drag` (`enter`, `over`, `drop`, `leave`) with where the pointer is
+  and the keys held, which the app reads from Windows (`GetAsyncKeyState`): while Explorer drags, the WebView is told
+  none.
+- **Dragging out into Explorer.** A drag in the UI is the pointer's; once the pointer leaves the window with the button
+  still down, the UI calls `drag_out` with the selection and whether Explorer is to move it, decided then from the
+  settings and the key held. The app finds the paths (`Library::paths_of`, never a library folder itself) and, on the
+  window's thread, starts the Shell's own drag (`SHDoDragDrop`) of the Shell's data object of those items, with its
+  picture of them and its own drop source (dropped where the button is let go, cancelled by Esc). It offers Explorer
+  one effect only, copy or move, so that Explorer's Ctrl and Shift cannot change what was decided; Explorer falls back
+  to it, as for the files of a disc. Explorer does the copy or the move itself, on its own thread: what it does is
+  the user's own operation in Explorer, which watching the folders shows the library, as any change made in Explorer.
+  A drag that comes back over the window is one from Explorer. macOS and Linux do not drag out yet: there the drag
+  stays in the window.
 - **Protocols.** `thumb` (`http://thumb.localhost/<id>?size=grid|preview&v=<stamp>` on Windows) serves thumbnails out of
   `thumbnails.sqlite`, made then and there when one is missing, cached by the WebView for good as the stamp changes with
   the file; `/file/<id>` serves a file's first page as the Shell draws it (`Library::file_thumbnail`, made each time),

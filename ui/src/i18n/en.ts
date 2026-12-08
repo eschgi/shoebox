@@ -4,6 +4,7 @@
 
 import type {
   DeviceKind,
+  DragKey,
   DragMode,
   DropMode,
   ErrorCode,
@@ -17,6 +18,16 @@ import type {
   TakenSource,
 } from "../api/types";
 import type { Formatter } from "./format";
+
+/** The name of a key that changes a drag. */
+function keyName(which: string): string {
+  return which === "alt" ? "Alt" : which === "shift" ? "Shift" : "Ctrl";
+}
+
+/** What a drag does, as a verb. */
+function dragVerb(mode: string): string {
+  return mode === "copy" ? "copy" : mode === "ask" ? "ask" : "move";
+}
 
 function thing(kind: ItemKind): string {
   return kind === "video" ? "video" : "photo";
@@ -241,16 +252,30 @@ export function makeEn(f: Formatter) {
     dragMoveTo: (name: string) => `Move to ${name}`,
     dragCopyTo: (name: string) => `Copy to ${name}`,
     dragAskTo: (name: string) => `Move or copy to ${name}`,
-    /** What a key does while dragging, set to move, copy or ask: held (the key that changes it), or not. */
-    dragHint: (mode: DragMode, held: "ctrl" | "shift" | null): string | null => {
-      if (held === "ctrl") {
-        return mode === "ask" ? "Without Ctrl: ask" : "Without Ctrl: move";
+    /** What a key does while dragging, set to move, copy or ask: held (the key that changes it now), or not, by the
+     * key set to change it. */
+    dragHint: (mode: DragMode, key: DragKey, held: "ctrl" | "shift" | "alt" | null): string | null => {
+      if (held) {
+        return `Without ${keyName(held)}: ${dragVerb(mode)}`;
       }
-      if (held === "shift") {
-        return mode === "ask" ? "Without Shift: ask" : "Without Shift: copy";
+      if (key === "ctrlShift") {
+        return mode === "move" ? "Ctrl: copy instead" : mode === "copy" ? "Shift: move instead" : "Ctrl: copy · Shift: move";
       }
-      return mode === "move" ? "Ctrl: copy instead" : mode === "copy" ? "Shift: move instead" : "Ctrl: copy · Shift: move";
+      return mode === "ask" ? null : `${keyName(key)}: ${mode === "move" ? "copy" : "move"} instead`;
     },
+    /** Dragged out of the window, Explorer copies it into the folder it is dropped on, or moves it there. */
+    dragOut: (act: "move" | "copy"): string =>
+      act === "move" ? "Out of the window: move to Explorer" : "Out of the window: copy to Explorer",
+    /** Over Folders in the sidebar, which opens once the pointer rests there. */
+    dragOpensFolders: "Hold here to open Folders",
+    /** Dropped from Explorer on a page without folders: a menu then asks for the folder. */
+    dropChooseFolder: (mode: DragMode): string =>
+      mode === "copy"
+        ? "Drop it, then choose the folder to copy it into"
+        : mode === "move"
+          ? "Drop it, then choose the folder to move it into"
+          : "Drop it, then choose a folder",
+    dropWhichFolder: "Into which folder?",
     dragIntoItself: "A folder cannot go into itself",
     dragAlreadyHere: "Already here",
     dragOntoFolder: "Onto a folder in the tree, or a folder's tile",
@@ -611,7 +636,9 @@ export function makeEn(f: Formatter) {
       circles: { label: "The circle on each tile", detail: "A click on it adds or takes away one" },
       emptyClickClears: { label: "A click where there is nothing", detail: "Clears the selection" },
       drag: { label: "Dragging onto a folder", detail: "A tile, or a folder of the tree" },
-      fromExplorer: { label: "Dropped from Explorer", detail: "Files and folders from outside Shoebox" },
+      fromExplorer: { label: "Dropped from Explorer", detail: "Files and folders from outside Shoebox, on any page" },
+      toExplorer: { label: "Dragged to Explorer", detail: "Out of the window, onto a folder or the desktop" },
+      dragKey: { label: "The key that changes it", detail: "Held while dragging, or as it leaves the window" },
       tap: { label: "A tap", detail: "With a finger or a pen" },
       touchHold: { label: "Touch and hold", detail: "A finger held on a tile" },
     },
@@ -629,11 +656,17 @@ export function makeEn(f: Formatter) {
       underPointer: "Under the pointer",
       always: "Always",
       never: "Never",
-      moveCtrlCopies: "Moves · Ctrl copies",
-      copyShiftMoves: "Copies · Shift moves",
+      moves: "Moves",
+      copies: "Copies",
       askEachTime: "Asks each time",
       copyIn: "Copies it in",
       moveIn: "Moves it in",
+      copyThere: "Copies it there",
+      moveThere: "Moves it there",
+      ctrlShift: "Ctrl copies · Shift moves",
+      ctrl: "Ctrl",
+      shift: "Shift",
+      alt: "Alt",
     },
     clicksFixed:
       "Whatever is set, a double-click opens, Ctrl + click adds or takes away one, Shift + click selects all between, Enter opens what has the focus and Space selects it. How quick a double-click is, Windows sets.",

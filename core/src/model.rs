@@ -392,9 +392,12 @@ pub struct ClickSettings {
     pub circles: Circles,
     /// Whether a click where there is nothing clears the selection.
     pub empty_click_clears: bool,
-    /// What a drag onto a folder does, and what is dropped from Explorer.
+    /// What a drag onto a folder does, what is dropped from Explorer, and what is dragged out of the window into
+    /// Explorer; and the key that changes each while it is held.
     pub drag: DragMode,
     pub from_explorer: DropMode,
+    pub to_explorer: OutMode,
+    pub drag_key: DragKey,
     /// A tap, and a finger held, on a touchscreen.
     pub tap: TileClick,
     pub touch_hold: TouchHold,
@@ -415,7 +418,9 @@ impl Default for ClickSettings {
             circles: Circles::Hover,
             empty_click_clears: true,
             drag: DragMode::Move,
-            from_explorer: DropMode::Copy,
+            from_explorer: DropMode::Move,
+            to_explorer: OutMode::Move,
+            drag_key: DragKey::CtrlShift,
             tap: TileClick::Select,
             touch_hold: TouchHold::Menu,
         }
@@ -499,27 +504,50 @@ pub enum Circles {
     Never,
 }
 
-/// What a drag onto a folder does.
+/// What a drag onto a folder does, unless the key that changes it is held (`DragKey`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub enum DragMode {
-    /// Moves it; with Ctrl it copies, as in Explorer.
+    /// Moves it, as in Explorer.
     #[default]
     Move,
-    /// Copies it; with Shift it moves.
     Copy,
     /// Asks: Move here, or Copy here.
     Ask,
 }
 
-/// What files and folders dropped from Explorer do.
+/// What files and folders dropped from Explorer do, unless the key that changes it is held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub enum DropMode {
-    #[default]
     Copy,
+    /// Moves it in, as a drag onto a folder moves by default.
+    #[default]
     Move,
     Ask,
+}
+
+/// What is dragged out of the window into a folder of Explorer does, unless the key that changes it is held: Explorer
+/// then copies or moves it, and cannot ask.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum OutMode {
+    Copy,
+    #[default]
+    Move,
+}
+
+/// The key that, held while dragging, changes what a drop does, in Shoebox, from Explorer and into it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum DragKey {
+    /// As in Explorer: Ctrl copies and Shift moves, whatever is set.
+    #[default]
+    CtrlShift,
+    /// This key held does the other: it copies what would move, and moves what would copy.
+    Ctrl,
+    Shift,
+    Alt,
 }
 
 /// What a finger held on a tile does.

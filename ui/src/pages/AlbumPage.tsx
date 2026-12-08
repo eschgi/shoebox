@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { AlbumRef } from "../api/types";
 import { ConfirmDialog, NameDialog } from "../components/Dialog";
 import { Popover } from "../components/Popover";
+import { useDropPage } from "../folders/drag";
 import { useI18n } from "../i18n/i18n";
 import { errorText, useBackend, useLibrary, useNavigation, useToast } from "../state/app";
 import { TimelineView } from "../timeline/TimelineView";
@@ -22,6 +23,8 @@ export function AlbumPage({ album }: { album: AlbumRef }) {
   const summary = list.find((candidate) => candidate.id === album.id) ?? null;
   const fail = (error: unknown) => toast.show({ message: errorText(t, error), tone: "error" });
   const back = () => navigate({ page: "albums", tab: album.kind === "own" ? "own" : "folders" });
+  // A folder's album stands for its folder: what is dropped on it from Explorer goes there.
+  useDropPage(album.kind === "folder" ? { folder: album.id } : {});
 
   if (!summary) {
     return (

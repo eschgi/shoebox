@@ -2,7 +2,8 @@
 // tile of every page and the settings' Try it share. Whatever is set, a double-click opens, Ctrl + click adds one or
 // takes it away, Shift + click selects all between, Enter opens what has the focus and Space selects it.
 
-import type { ClickPreset, ClickSettings, HoldTime } from "../api/types";
+import type { DragKeys } from "../api/backend";
+import type { ClickPreset, ClickSettings, DragKey, HoldTime } from "../api/types";
 
 /** As in Explorer, the default: one click selects, a double-click opens, a right-click opens Shoebox's menu. */
 export const EXPLORER_CLICKS: ClickSettings = {
@@ -17,7 +18,9 @@ export const EXPLORER_CLICKS: ClickSettings = {
   circles: "hover",
   emptyClickClears: true,
   drag: "move",
-  fromExplorer: "copy",
+  fromExplorer: "move",
+  toExplorer: "move",
+  dragKey: "ctrlShift",
   tap: "select",
   touchHold: "menu",
 };
@@ -53,6 +56,8 @@ export const CLICK_CHOICES = [
   "emptyClickClears",
   "drag",
   "fromExplorer",
+  "toExplorer",
+  "dragKey",
   "tap",
   "touchHold",
 ] as const satisfies readonly (keyof ClickSettings)[];
@@ -129,13 +134,46 @@ export function holdAct(clicks: ClickSettings): "menu" | "toggle" | null {
   return clicks.pressAndHold === "nothing" ? null : clicks.pressAndHold === "select" ? "toggle" : "menu";
 }
 
-/** What a drag onto a folder does: Ctrl copies and Shift moves, whatever is set; else it moves, copies or asks. */
-export function dragAct(clicks: ClickSettings, keys: { ctrl: boolean; shift: boolean }): "move" | "copy" | "ask" {
+export const NO_KEYS: DragKeys = { ctrl: false, shift: false, alt: false };
+
+/** What a drag set to move, copy or ask does with these keys held, by the key that changes it: as in Explorer Ctrl
+ * copies and Shift moves, whatever is set; else the one key set does the other of what is set, and asking stays
+ * asking. */
+export function keyedAct(mode: "move" | "copy" | "ask", key: DragKey, keys: DragKeys): "move" | "copy" | "ask" {
+  if (key === "ctrlShift") {
+    return keys.ctrl ? "copy" : keys.shift ? "move" : mode;
+  }
+  if (keys[key] && mode !== "ask") {
+    return mode === "move" ? "copy" : "move";
+  }
+  return mode;
+}
+
+/** Which key held changes what a drag set to `mode` does now; null when none does. */
+export function keyChanging(mode: "move" | "copy" | "ask", key: DragKey, keys: DragKeys): "ctrl" | "shift" | "alt" | null {
+  if (key !== "ctrlShift") {
+    return keys[key] && mode !== "ask" ? key : null;
+  }
   if (keys.ctrl) {
-    return "copy";
+    return mode === "copy" ? null : "ctrl";
   }
   if (keys.shift) {
-    return "move";
+    return mode === "move" ? null : "shift";
   }
-  return clicks.drag;
+  return null;
+}
+
+/** What a drag onto a folder of Shoebox does. */
+export function dragAct(clicks: ClickSettings, keys: DragKeys): "move" | "copy" | "ask" {
+  return keyedAct(clicks.drag, clicks.dragKey, keys);
+}
+
+/** What files and folders dropped from Explorer onto a folder of Shoebox do. */
+export function dropAct(clicks: ClickSettings, keys: DragKeys): "move" | "copy" | "ask" {
+  return keyedAct(clicks.fromExplorer, clicks.dragKey, keys);
+}
+
+/** What a drag out of the window into Explorer does, decided as it leaves the window: Explorer copies or moves. */
+export function outAct(clicks: ClickSettings, keys: DragKeys): "move" | "copy" {
+  return keyedAct(clicks.toExplorer, clicks.dragKey, keys) === "move" ? "move" : "copy";
 }

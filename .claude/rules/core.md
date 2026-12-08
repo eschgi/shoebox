@@ -23,7 +23,8 @@ paths:
   nor recycled: Settings removes it. A copy and a move go through a `Transfer` (`src/transfer.rs`, `*_watched`):
   measured first, told how far after each chunk and file, stopped between them; a stop leaves no file half copied and no
   folder in part; what is dropped from Explorer is `copy_paths_to` or `move_paths_to`, the latter keeping the rows of
-  what the library knew and leaving a library folder where it is. A file's bytes go through
+  what the library knew and leaving a library folder where it is; what is dragged out into Explorer goes by
+  `paths_of`, which leaves a library folder out, and Explorer copies or moves it. A file's bytes go through
   `platform::copy_file_watched` (`CopyFileExW` on Windows, which brings the Mark of the Web along), never a copy of
   Shoebox's own there. `move_to_recycle_bin` is the `trash` crate, on a thread of its own: it sets COM up
   apartment-threaded and panics on a thread that has it multithreaded, as one that asked for the network names has.

@@ -16,7 +16,8 @@ paths:
   Italian *tu*, and both keep Windows' own names (`docs/ui.md`, *Words*).
 - Colours come from the tokens of `src/styles/tokens.css` (`docs/ui.md`, *Themes and accents*); the accent marks only
   the primary action, the selection, the active page and focus.
-- No pop-up the browser draws (`select`, date pickers): the UI's own menus and popovers (`src/components/`). An icon
+- No pop-up the browser draws (`select`, date pickers): the UI's own menus and popovers (`src/components/`), and for
+  a date `DateField` (`src/taken/DateField.tsx`: typed in the region's order, or chosen on its own calendar). An icon
   button names itself with `aria-label` and a `title`, except in the slideshow, which draws its own labels
   (`data-tip`): WebView2's tooltip over the full-screen window froze the pointer. A header's named actions (`btn-collapsible`) become icons where
   their names do not fit, as `useCompactActions` in `TimelineView.tsx` measures (`data-compact`); where even then the

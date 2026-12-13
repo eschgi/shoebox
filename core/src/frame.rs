@@ -7,7 +7,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use chrono::{NaiveDateTime, Timelike};
+use chrono::NaiveDateTime;
 
 /// The photo's name: the video's own and the moment in it, `IMG_0931_00m12s.jpg`, `Holiday_1h02m03s.jpg`.
 pub(crate) fn name(video_file_name: &str, position_ms: u64) -> String {
@@ -45,65 +45,9 @@ pub(crate) fn with_date_taken(jpeg: &[u8], taken: NaiveDateTime, offset_minutes:
     Some(out)
 }
 
-/// An APP1 segment of EXIF in little-endian TIFF: the first IFD with the orientation (as drawn, upright) and the
-/// pointer to the EXIF IFD, which holds `DateTimeOriginal`, `OffsetTimeOriginal` where the offset is known, and
-/// `SubSecTimeOriginal`.
+/// An APP1 segment of EXIF of the date taken alone (`taken::write::date_exif`).
 fn exif_segment(taken: NaiveDateTime, offset_minutes: Option<i32>) -> Vec<u8> {
-    const ASCII: u16 = 2;
-    const SHORT: u16 = 3;
-    const LONG: u16 = 4;
-    let mut dates: Vec<(u16, Vec<u8>)> =
-        vec![(0x9003, format!("{}\0", taken.format("%Y:%m:%d %H:%M:%S")).into_bytes())];
-    if let Some(minutes) = offset_minutes {
-        let sign = if minutes < 0 { '-' } else { '+' };
-        let minutes = minutes.unsigned_abs();
-        dates.push((
-            0x9011,
-            format!("{sign}{:02}:{:02}\0", minutes / 60, minutes % 60).into_bytes(),
-        ));
-    }
-    dates.push((0x9291, format!("{:03}\0", taken.nanosecond() / 1_000_000).into_bytes()));
-
-    let first_ifd = 8u32;
-    let exif_ifd = first_ifd + 2 + 2 * 12 + 4;
-    let mut data_at = exif_ifd + 2 + u32::try_from(dates.len()).unwrap_or(0) * 12 + 4;
-
-    let mut tiff = Vec::new();
-    tiff.extend_from_slice(b"II*\0");
-    tiff.extend_from_slice(&first_ifd.to_le_bytes());
-    let entry = |tiff: &mut Vec<u8>, tag: u16, kind: u16, count: u32, value: [u8; 4]| {
-        tiff.extend_from_slice(&tag.to_le_bytes());
-        tiff.extend_from_slice(&kind.to_le_bytes());
-        tiff.extend_from_slice(&count.to_le_bytes());
-        tiff.extend_from_slice(&value);
-    };
-    tiff.extend_from_slice(&2u16.to_le_bytes());
-    entry(&mut tiff, 0x0112, SHORT, 1, [1, 0, 0, 0]);
-    entry(&mut tiff, 0x8769, LONG, 1, exif_ifd.to_le_bytes());
-    tiff.extend_from_slice(&0u32.to_le_bytes());
-
-    tiff.extend_from_slice(&u16::try_from(dates.len()).unwrap_or(0).to_le_bytes());
-    let mut data = Vec::new();
-    for (tag, text) in &dates {
-        let count = u32::try_from(text.len()).unwrap_or(0);
-        if text.len() <= 4 {
-            let mut value = [0; 4];
-            value[..text.len()].copy_from_slice(text);
-            entry(&mut tiff, *tag, ASCII, count, value);
-        } else {
-            entry(&mut tiff, *tag, ASCII, count, data_at.to_le_bytes());
-            data.extend_from_slice(text);
-            data_at += count;
-        }
-    }
-    tiff.extend_from_slice(&0u32.to_le_bytes());
-    tiff.extend_from_slice(&data);
-
-    let mut segment = vec![0xFF, 0xE1];
-    segment.extend_from_slice(&u16::try_from(2 + 6 + tiff.len()).unwrap_or(u16::MAX).to_be_bytes());
-    segment.extend_from_slice(b"Exif\0\0");
-    segment.extend_from_slice(&tiff);
-    segment
+    crate::taken::write::jpeg_segment(&crate::taken::write::date_exif(taken, offset_minutes)).unwrap_or_default()
 }
 
 /// Writes the photo into the folder under the first of its names that is free, never over a file, and to the disk

@@ -1,4 +1,4 @@
-// The details beside the viewer: when it was taken and where that date comes from, the camera, a video's picture and
+// The details beside the viewer: when it was taken and where that date comes from (`TakenDetails`, which changes it), the camera, a video's picture and
 // sound and how Shoebox plays it, the file, the place, the albums it is in, and when the file changed and Shoebox found
 // it.
 
@@ -23,6 +23,7 @@ import type { Formatter } from "../i18n/format";
 import type { Dictionary } from "../i18n/en";
 import { useI18n } from "../i18n/i18n";
 import { errorText, useBackend, useLibrary, useNavigation, useToast } from "../state/app";
+import { TakenDetails } from "../taken/TakenDetails";
 import { AlbumCover, AlbumPicker } from "../timeline/AlbumPicker";
 import type { Playback } from "./playback";
 
@@ -151,6 +152,7 @@ export function Details({
   failed,
   onHide,
   onAdded,
+  onChanged,
 }: {
   details: ItemDetails | null;
   /** For a video: its facts, once read, and how the viewer plays it. */
@@ -158,6 +160,8 @@ export function Details({
   failed: boolean;
   onHide(): void;
   onAdded(): void;
+  /** After its date taken changed. */
+  onChanged(): void;
 }) {
   const backend = useBackend();
   const { t, f } = useI18n();
@@ -200,15 +204,7 @@ export function Details({
       {details && (
         <div className="details-sections">
           <Section icon={<CalendarClock size={18} strokeWidth={2} />} label={t.taken}>
-            <p className="details-value">{f.fullDate(details.takenLocal)}</p>
-            <p className="details-line">
-              {f.timeWithSeconds(details.takenLocal)}
-              {details.takenOffsetMinutes !== null && ` · ${f.utcOffset(details.takenOffsetMinutes)}`}
-            </p>
-            <span className="details-chip">
-              <Check size={13} strokeWidth={2.5} aria-hidden />
-              {t.takenSource[details.takenSource]}
-            </span>
+            <TakenDetails key={details.id} details={details} onChanged={onChanged} />
           </Section>
 
           {details.camera && (cameraName(details.camera) || details.camera.lens || exposureLine(details.camera, f)) && (

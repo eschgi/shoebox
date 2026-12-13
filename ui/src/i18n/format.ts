@@ -45,6 +45,8 @@ export interface Formatter {
   span(first: LocalDate | null, last: LocalDate | null): string | null;
   /** Saturday 28 November 2026 */
   fullDate(local: LocalDate): string;
+  /** A wall clock with its day, short: 28 Nov 2026, 16:42 */
+  dateTime(local: LocalDate): string;
   /** 16:42 (4:42 PM in en-US) */
   time(local: LocalDate): string;
   /** 16:42:07 */
@@ -68,6 +70,8 @@ export interface Formatter {
   when(iso: string): string;
   /** The twelve months' names in this language, long (November) and short (Nov), for a search to read. */
   monthNames(): { long: string[]; short: string[] };
+  /** The days of the week, short, Monday first: Mon … Sun */
+  weekdayNames(): string[];
 }
 
 const REGION_DEFAULTS: Record<Language, string> = { en: "GB", de: "DE", it: "IT" };
@@ -144,6 +148,7 @@ export function createFormatter(language: Language, locale: string): Formatter {
   const dateLongFormat = new Intl.DateTimeFormat(locale, { ...utc, day: "numeric", month: "long", year: "numeric" });
   const fullDateFormat = new Intl.DateTimeFormat(locale, { ...utc, dateStyle: "full" });
   const timeFormat = new Intl.DateTimeFormat(locale, { ...utc, timeStyle: "short" });
+  const dateTimeFormat = new Intl.DateTimeFormat(locale, { ...utc, dateStyle: "medium", timeStyle: "short" });
   const timeSecondsFormat = new Intl.DateTimeFormat(locale, { ...utc, timeStyle: "medium" });
   const instantFormat = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const clockFormat = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
@@ -245,6 +250,7 @@ export function createFormatter(language: Language, locale: string): Formatter {
         : yearFormat.formatRange(start, end);
     },
     fullDate: (local) => capitalize(fullDateFormat.format(parseLocal(local))),
+    dateTime: (local) => dateTimeFormat.format(parseLocal(local)),
     time: (local) => timeFormat.format(parseLocal(local)),
     timeWithSeconds: (local) => timeSecondsFormat.format(parseLocal(local)),
     minuteOfDay: (minute) => timeFormat.format(new Date(Date.UTC(2000, 0, 1, Math.floor(minute / 60), minute % 60))),
@@ -280,6 +286,11 @@ export function createFormatter(language: Language, locale: string): Formatter {
             ? localDayFormat.format(date)
             : localDayYearFormat.format(date);
       return `${day}, ${clockFormat.format(date)}`;
+    },
+    weekdayNames: () => {
+      const weekday = new Intl.DateTimeFormat(locale, { ...utc, weekday: "short" });
+      // 23 November 2026 is a Monday.
+      return Array.from({ length: 7 }, (_, index) => weekday.format(new Date(Date.UTC(2026, 10, 23 + index))));
     },
     monthNames: () => {
       const long: string[] = [];

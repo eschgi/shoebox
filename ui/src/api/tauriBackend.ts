@@ -53,6 +53,9 @@ export const tauriBackend: Backend = {
 
   timeline: (query) => invoke("timeline", { query }),
   itemDetails: (id) => invoke("item_details", { id }),
+  takenPlan: (itemIds) => invoke("taken_plan", { itemIds }),
+  changeTaken: (itemIds, change) => invoke("change_taken", { itemIds, change }),
+  putBackTaken: (itemIds) => invoke("put_back_taken", { itemIds }),
 
   albums: () => invoke("albums"),
   createAlbum: (name, itemIds) => invoke("create_album", { name, itemIds }),

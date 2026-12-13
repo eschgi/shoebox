@@ -28,7 +28,7 @@ pub(crate) struct VideoInfo {
 }
 
 /// The most of one box read into memory.
-const MAX_BOX_READ: u64 = 16 * 1024 * 1024;
+pub(crate) const MAX_BOX_READ: u64 = 16 * 1024 * 1024;
 
 /// Reads a video's metadata; `None` when it has no `moov` box.
 pub(crate) fn read_video(file: &mut (impl Read + Seek)) -> io::Result<Option<VideoInfo>> {
@@ -53,15 +53,15 @@ pub(crate) fn read_heif_size(file: &mut (impl Read + Seek)) -> io::Result<Option
 }
 
 /// Where a box is in the file.
-struct Place {
-    kind: [u8; 4],
-    body_offset: u64,
-    body_length: u64,
+pub(crate) struct Place {
+    pub(crate) kind: [u8; 4],
+    pub(crate) body_offset: u64,
+    pub(crate) body_length: u64,
 }
 
 /// The boxes from `start` to `end` of the file, found by their headers alone, seeking over their bodies. A box that
 /// runs past the end (a file cut short) ends there.
-fn places(file: &mut (impl Read + Seek), start: u64, end: u64) -> io::Result<Vec<Place>> {
+pub(crate) fn places(file: &mut (impl Read + Seek), start: u64, end: u64) -> io::Result<Vec<Place>> {
     let mut places = Vec::new();
     let mut offset = start;
     while offset + 8 <= end && places.len() < 4096 {
@@ -96,7 +96,7 @@ fn places(file: &mut (impl Read + Seek), start: u64, end: u64) -> io::Result<Vec
     Ok(places)
 }
 
-fn read_body(file: &mut (impl Read + Seek), place: &Place) -> io::Result<Vec<u8>> {
+pub(crate) fn read_body(file: &mut (impl Read + Seek), place: &Place) -> io::Result<Vec<u8>> {
     file.seek(SeekFrom::Start(place.body_offset))?;
     let mut body = vec![0; usize::try_from(place.body_length).unwrap_or(0)];
     file.read_exact(&mut body)?;
@@ -223,7 +223,7 @@ fn parse_moov(moov: &[u8]) -> VideoInfo {
 }
 
 /// Seconds from 1904-01-01 to 1970-01-01.
-const MAC_EPOCH_OFFSET: i64 = 2_082_844_800;
+pub(crate) const MAC_EPOCH_OFFSET: i64 = 2_082_844_800;
 
 fn parse_mvhd(mvhd: &[u8], info: &mut VideoInfo) {
     let version = mvhd.first().copied().unwrap_or(0);
@@ -261,7 +261,7 @@ fn duration_ms(duration: u64, timescale: u32) -> Option<u32> {
 
 /// A creation time in seconds since 1904; `None` when it is not set (0) or before 1971, which some writers put there
 /// for want of a clock.
-fn mac_time(seconds: u64) -> Option<DateTime<Utc>> {
+pub(crate) fn mac_time(seconds: u64) -> Option<DateTime<Utc>> {
     let unix = i64::try_from(seconds).ok()? - MAC_EPOCH_OFFSET;
     let time = DateTime::<Utc>::from_timestamp(unix, 0)?;
     let earliest = NaiveDate::from_ymd_opt(1971, 1, 1)?.and_hms_opt(0, 0, 0)?.and_utc();

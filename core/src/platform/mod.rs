@@ -206,6 +206,19 @@ pub fn rename_no_replace(from: &Path, to: &Path) -> io::Result<()> {
     }
 }
 
+/// Puts a file in place of another, under its name, at once: on Windows `ReplaceFileW`, which keeps the replaced
+/// file's attributes, ACLs and creation time; elsewhere a rename, the replacement carrying the permissions already.
+pub fn replace_file(replaced: &Path, replacement: &Path) -> io::Result<()> {
+    #[cfg(windows)]
+    {
+        windows::replace_file(replaced, replacement)
+    }
+    #[cfg(not(windows))]
+    {
+        std::fs::rename(replacement, replaced)
+    }
+}
+
 /// Copies a file's bytes to a path, made or replaced, telling `watch` the bytes copied so far as they go; when `watch`
 /// answers false the copy ends with `Interrupted` and leaves no file behind. On Windows it is the system's own copy,
 /// which brings the file's alternate streams (the Mark of the Web) and attributes along, as Explorer's does.

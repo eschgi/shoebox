@@ -7,6 +7,7 @@
 import {
   BookMinus,
   BookPlus,
+  CalendarClock,
   ChevronDown,
   Copy,
   Ellipsis,
@@ -28,6 +29,7 @@ import type { AlbumRef, AlbumSummary, FolderNode, SearchFilter, ShowFilter, Targ
 import { clickAct, HOLD_MS, holdAct, menuAct, spaceAct, type TileKind } from "../clicks/clicks";
 import { holdPress } from "../clicks/press";
 import { ContextMenu, type MenuEntry, type MenuPoint } from "../components/ContextMenu";
+import { TakenDialog } from "../taken/TakenDialog";
 import { Popover } from "../components/Popover";
 import { useDrag, type DragPayload, type DragPreview } from "../folders/drag";
 import { folderMenuEntries } from "../folders/folderMenu";
@@ -225,6 +227,8 @@ export function TimelineView({
   const [viewerIndex, setViewerIndex] = useState(0);
   const [slideshow, setSlideshow] = useState<Playing | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  /** The items whose date taken the dialog changes, while it is open. */
+  const [takenFor, setTakenFor] = useState<number[] | null>(null);
   // Shoebox's menu at a point, for the tile it was asked for on, or for all that is selected with it.
   const [menu, setMenu] = useState<{ at: MenuPoint; pressed: Pressed } | null>(null);
   const modelRef = useRef(model);
@@ -776,6 +780,22 @@ export function TimelineView({
                 </span>
                 <span className="menu-label">{t.showInExplorer}</span>
               </button>
+              {selectedItems.length > 0 && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-item"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    setTakenFor([...selectedItems]);
+                  }}
+                >
+                  <span className="menu-check">
+                    <CalendarClock size={16} strokeWidth={2} aria-hidden />
+                  </span>
+                  <span className="menu-label">{t.changeTakenEllipsis}</span>
+                </button>
+              )}
             </div>
           </Popover>
         </div>
@@ -857,6 +877,11 @@ export function TimelineView({
         ? [{ label: t.removeFromAlbum, icon: <BookMinus size={16} strokeWidth={2} />, run: removeFromOwnAlbum }]
         : []),
     ];
+    const changeTaken = (ids: readonly number[]): MenuEntry => ({
+      label: t.changeTakenEllipsis,
+      icon: <CalendarClock size={16} strokeWidth={2} />,
+      run: () => setTakenFor([...ids]),
+    });
     const inFolders: MenuEntry = {
       label: t.showInFolders,
       icon: <FolderTree size={16} strokeWidth={2} />,
@@ -940,6 +965,7 @@ export function TimelineView({
                 run: () => navigate({ page: "timeline", select: { items: [key] } }),
               },
           inExplorer,
+          changeTaken([key]),
           "divider",
           ...tail,
         ],
@@ -960,6 +986,7 @@ export function TimelineView({
                 run: () => startSlideshow(selectedItems, null, false),
               },
               ...inAlbums(selectedItems),
+              changeTaken(selectedItems),
               "divider" as const,
             ]
           : []),
@@ -1034,6 +1061,7 @@ export function TimelineView({
         />
       )}
       {operations.dialogs}
+      {takenFor && <TakenDialog itemIds={takenFor} onClose={() => setTakenFor(null)} />}
     </section>
   );
 }

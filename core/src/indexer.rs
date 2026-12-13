@@ -687,6 +687,7 @@ fn read_batch(inner: &Inner, library: &mut Connection, workers: usize, changes: 
         for (item, result) in batch.iter().zip(results) {
             match result {
                 Some(Read::Done(metadata, taken)) => {
+                    let taken = taken::change::applied(&transaction, item.id, taken)?;
                     let aspect = match (metadata.width, metadata.height) {
                         (Some(width), Some(height)) => Some(aspect_milli(width, height)),
                         _ => None,

@@ -186,6 +186,7 @@ describe("clicks", () => {
       "Add to album",
       "Show in Folders",
       "Show in Explorer",
+      "Change the date taken…",
       "Copy to…",
       "Move to…",
       "Rename…F2",
@@ -342,6 +343,73 @@ describe("clicks", () => {
     const root = await screen.findByRole("menu", { name: "Pictures" });
     expect(within(root).getByRole("menuitem", { name: "Remove from the library…" })).toBeInTheDocument();
     expect(within(root).queryByRole("menuitem", { name: "Move to…" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the date taken", () => {
+  it("shifts a day's items by a day, says so, and Undo puts them back", async () => {
+    const user = userEvent.setup();
+    start();
+    await user.click(await screen.findByRole("button", { name: "Select all 9 items of Saturday 28 November" }));
+    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("menuitem", { name: "Change the date taken…" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Change the date taken" });
+    const field = await within(dialog).findByRole("textbox", { name: "Date the first was taken" });
+    expect(field).toHaveValue("28/11/2026");
+    await user.clear(field);
+    await user.type(field, "29/11/2026");
+    expect(within(dialog).getByText("Each of the 9 moves 1 day later, and they stay as far apart as they were.")).toBeInTheDocument();
+    expect(within(dialog).getByText("and 5 more, each moved the same")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Change 9 dates" }));
+
+    expect(await screen.findByText("Moved 9 items to Sunday 29 November · written into 9 files")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("heading", { name: "Saturday 28 November" })).not.toBeInTheDocument(),
+    );
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("Put 9 dates back")).toBeInTheDocument();
+    // The timeline reloads at most once in 1.2 s (`itemsChanged` in src/state/app.tsx).
+    expect(
+      await screen.findByRole("heading", { name: "Saturday 28 November" }, { timeout: 3000 }),
+    ).toBeInTheDocument();
+  });
+
+  it("gives them one day on the app's own calendar, each keeping its time", async () => {
+    const user = userEvent.setup();
+    start();
+    await user.click(await screen.findByRole("button", { name: "Select all 9 items of Saturday 28 November" }));
+    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("menuitem", { name: "Change the date taken…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Change the date taken" });
+    await user.click(await within(dialog).findByRole("button", { name: "Give them one date" }));
+    expect(within(dialog).getByRole("textbox", { name: "Time" })).toBeDisabled();
+    await user.click(within(dialog).getByRole("button", { name: "Choose on a calendar" }));
+    await user.click(within(dialog).getByRole("button", { name: "Previous month" }));
+    await user.click(within(dialog).getByRole("button", { name: "Tuesday, 13 October 2026" }));
+    expect(within(dialog).getByRole("textbox", { name: "Date" })).toHaveValue("13/10/2026");
+    await user.click(within(dialog).getByRole("button", { name: "Change 9 dates" }));
+    expect(await screen.findByText("Moved 9 items to Tuesday 13 October · written into 9 files")).toBeInTheDocument();
+  });
+
+  it("changes one item's date in the viewer's details, and puts it back", async () => {
+    const user = userEvent.setup();
+    start();
+    const tiles = await screen.findAllByRole("button", { name: /^(Photo|Video) of / });
+    await user.dblClick(tiles[0]!);
+    const details = await screen.findByRole("complementary", { name: "Details" });
+    await user.click(await within(details).findByRole("button", { name: "Change" }));
+    const field = within(details).getByRole("textbox", { name: "Date taken" });
+    await user.clear(field);
+    await user.type(field, "01/01/2020");
+    expect(await within(details).findByText("Shoebox writes it into the file. Its date modified becomes today.")).toBeInTheDocument();
+    await user.click(within(details).getByRole("button", { name: "Save" }));
+
+    expect(await within(details).findByText("Wednesday, 1 January 2020")).toBeInTheDocument();
+    expect(within(details).getByText(/^Before: 28 Nov 2026/)).toBeInTheDocument();
+    await user.click(within(details).getByRole("button", { name: "Put back" }));
+    await waitFor(() => expect(within(details).queryByText("Wednesday, 1 January 2020")).not.toBeInTheDocument());
+    expect(within(details).queryByRole("button", { name: "Put back" })).not.toBeInTheDocument();
   });
 });
 

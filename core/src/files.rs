@@ -12,7 +12,7 @@ const PHOTO_EXTENSIONS: &[&str] = &[
 ];
 
 /// Raw files, shown through the system's codecs.
-const RAW_EXTENSIONS: &[&str] = &[
+pub(crate) const RAW_EXTENSIONS: &[&str] = &[
     "dng", "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "orf", "rw2", "raf", "pef", "srw", "x3f", "3fr",
     "iiq", "erf", "kdc", "dcr", "mrw", "rwl", "raw",
 ];

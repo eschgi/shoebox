@@ -24,7 +24,51 @@ export type TakenSource =
   | "quickTimeCreationDate"
   | "quickTimeMovieHeader"
   | "fileName"
-  | "fileModified";
+  | "fileModified"
+  /** A date the user gave a file Shoebox does not write into: Shoebox keeps it in its own place of the file's. */
+  | "shoebox";
+
+/** A change of the date taken of items: all moved by the same span, or all given the same day. */
+export type TakenChange =
+  | { kind: "shift"; seconds: number }
+  /** `date` is `2026-11-28`; `time` `16:42` or `16:42:07`, or null to keep each one's time of day. */
+  | { kind: "set"; date: string; time: string | null };
+
+/** Why an item's date taken stays in Shoebox rather than in its file. */
+export type KeptReason = "raw" | "format" | "noDateField" | "readOnly" | "offline" | "failed";
+
+/** An item as the dialog Change the date taken lists it, before the change. */
+export interface TakenPlanItem {
+  id: number;
+  fileName: string;
+  kind: ItemKind;
+  takenLocal: string;
+  /** Why its date will stay in Shoebox, where that is known before its file is read. */
+  kept: KeptReason | null;
+}
+
+export interface TakenKept {
+  id: number;
+  fileName: string;
+  reason: KeptReason;
+}
+
+/** What a change of the date taken, or putting it back, did. */
+export interface TakenReport {
+  changed: number;
+  /** Of those, the ones whose files took it. */
+  written: number;
+  kept: TakenKept[];
+}
+
+/** The last change of an item's date taken, while it can be put back. */
+export interface TakenChangeInfo {
+  beforeLocal: string;
+  beforeOffsetMinutes: number | null;
+  beforeSource: TakenSource;
+  /** Shoebox keeps the date rather than the file, and why. */
+  kept: KeptReason | null;
+}
 
 export type SortField = "taken" | "modified" | "added" | "name" | "size";
 export type SortOrder = "desc" | "asc";
@@ -143,6 +187,7 @@ export interface ItemDetails {
   takenLocal: string;
   takenOffsetMinutes: number | null;
   takenSource: TakenSource;
+  takenChange: TakenChangeInfo | null;
   /** RFC 3339, UTC. */
   modifiedAt: string;
   /** RFC 3339, UTC. */

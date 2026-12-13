@@ -23,6 +23,9 @@ use regex::Regex;
 use crate::model::TakenSource;
 use crate::time;
 
+pub(crate) mod change;
+pub(crate) mod write;
+
 /// The dates a file's metadata holds, before the rules choose.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub(crate) struct Found {
@@ -156,7 +159,7 @@ pub(crate) fn exif_date(
 }
 
 /// Years a photo or video can be from.
-fn plausible(wall_clock: NaiveDateTime) -> bool {
+pub(crate) fn plausible(wall_clock: NaiveDateTime) -> bool {
     (1900..=2200).contains(&wall_clock.year())
 }
 
@@ -266,6 +269,7 @@ pub(crate) fn source_code(source: TakenSource) -> &'static str {
         TakenSource::QuickTimeMovieHeader => "quickTimeMovieHeader",
         TakenSource::FileName => "fileName",
         TakenSource::FileModified => "fileModified",
+        TakenSource::Shoebox => "shoebox",
     }
 }
 
@@ -276,6 +280,7 @@ pub(crate) fn source_from_code(code: &str) -> TakenSource {
         "quickTimeCreationDate" => TakenSource::QuickTimeCreationDate,
         "quickTimeMovieHeader" => TakenSource::QuickTimeMovieHeader,
         "fileName" => TakenSource::FileName,
+        "shoebox" => TakenSource::Shoebox,
         _ => TakenSource::FileModified,
     }
 }
@@ -465,6 +470,7 @@ mod tests {
             TakenSource::QuickTimeMovieHeader,
             TakenSource::FileName,
             TakenSource::FileModified,
+            TakenSource::Shoebox,
         ] {
             assert_eq!(source_from_code(source_code(source)), source);
             assert_eq!(serde_json::to_value(source).unwrap(), source_code(source));

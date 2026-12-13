@@ -1,0 +1,295 @@
+/* Changing the date taken: the dialog, the app's own calendar, and the edit in the viewer's details. */
+
+.taken-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.dialog p.taken-summary {
+  margin-top: 0;
+}
+
+.taken-dialog .segmented {
+  align-self: flex-start;
+}
+
+.taken-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.taken-section .dialog-option {
+  margin-top: 0;
+}
+
+.taken-first {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13.5px;
+}
+
+.taken-first-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taken-first-now {
+  color: var(--text-3);
+}
+
+.taken-fields {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.taken-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.taken-field-grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.taken-field .anchor {
+  display: flex;
+}
+
+.dialog .taken-field .field,
+.taken-edit .field {
+  margin-top: 0;
+}
+
+.date-field {
+  flex: 1;
+  min-width: 0;
+  padding-right: 4px;
+}
+
+.time-field {
+  width: 88px;
+}
+
+.field[data-invalid] {
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+.field[data-disabled] {
+  opacity: 0.5;
+}
+
+.dialog p.taken-sentence {
+  margin-top: 0;
+  min-height: 1.4em;
+}
+
+.taken-preview {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.taken-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 136px 14px 136px;
+  align-items: center;
+  column-gap: 10px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.taken-row-head {
+  padding: 8px 12px 6px;
+  border-top: 0;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.taken-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taken-now,
+.taken-arrow {
+  color: var(--text-3);
+}
+
+.taken-then {
+  font-weight: 550;
+}
+
+.taken-then[data-invalid] {
+  color: var(--danger);
+}
+
+.taken-more {
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.taken-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dialog .taken-notes p,
+.taken-notes p {
+  display: flex;
+  gap: 10px;
+  margin-top: 0;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.taken-notes svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--text-3);
+}
+
+/* The calendar. */
+
+.calendar-popover {
+  min-width: 0;
+  width: 284px;
+  padding: 10px;
+}
+
+.calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.calendar-heading {
+  flex: 1;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.calendar-heading:hover {
+  background: var(--surface-2);
+}
+
+.calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.calendar-weekday {
+  padding: 4px 0;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.calendar-day,
+.calendar-month {
+  height: 32px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-day:hover,
+.calendar-month:hover {
+  background: var(--surface-2);
+}
+
+.calendar-day[data-outside] {
+  color: var(--text-3);
+}
+
+.calendar-day[data-today] {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.calendar-day[aria-pressed="true"],
+.calendar-month[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.calendar-months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.calendar-month {
+  height: 40px;
+}
+
+.calendar-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 0 4px;
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+
+/* The edit in the viewer's details. */
+
+.taken-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.taken-edit .taken-fields {
+  align-items: center;
+}
+
+.taken-edit .anchor {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.taken-edit-note {
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.taken-edit-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.details-before {
+  margin-top: 8px;
+  color: var(--text-3);
+  font-size: 12.5px;
+}

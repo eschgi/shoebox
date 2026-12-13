@@ -149,8 +149,7 @@
   color: #fff;
 }
 
-/* A control's name above it after a moment's hover, drawn by the page: a title's tooltip, a window WebView2 opens over
-   the full-screen one, froze the pointer (Slideshow.tsx). */
+/* A control's name above it after a moment's hover, drawn by the page over the picture. */
 .slideshow [data-tip] {
   position: relative;
 }

@@ -271,7 +271,11 @@ a debug build, and every sort under 90 ms (`core/tests/performance.rs`).
   once the UI has put its first screen in the page, so that no white page flashes: from the effect that follows the
   first render, not from an animation frame, which a hidden window never draws. Should the UI never get there, the
   window shows itself after five seconds. Full screen is the window's (`setFullscreen`): F11, the viewer's button and a
-  slideshow fill the screen with it, never the DOM's `requestFullscreen`, which would fill only the WebView.
+  slideshow fill the screen with it, never the DOM's `requestFullscreen`, which would fill only the WebView. On Windows
+  the page then stops one pixel short of the screen's bottom edge, the window's dark background showing in that row
+  (`keep_page_short_of_the_screen`, `app/src/lib.rs`, at every change of size, as wry sizes the page to the window
+  again): over a page that fills the whole screen, which Windows then hands to the display without composing it, AMD's
+  Radeon drivers since 26.9.2 freeze the pointer on screen until full screen ends.
 - **Navigation.** The window shows Shoebox's own pages alone; a location's OpenStreetMap page opens in the system's
   browser, and any other navigation or new window is refused (`app/src/navigation.rs`).
 

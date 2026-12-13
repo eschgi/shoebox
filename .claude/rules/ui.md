@@ -19,13 +19,15 @@ paths:
 - No pop-up the browser draws (`select`, date pickers): the UI's own menus and popovers (`src/components/`), and for
   a date `DateField` (`src/taken/DateField.tsx`: typed in the region's order, or chosen on its own calendar). An icon
   button names itself with `aria-label` and a `title`, except in the slideshow, which draws its own labels
-  (`data-tip`): WebView2's tooltip over the full-screen window froze the pointer. A header's named actions (`btn-collapsible`) become icons where
+  (`data-tip`). A header's named actions (`btn-collapsible`) become icons where
   their names do not fit, as `useCompactActions` in `TimelineView.tsx` measures (`data-compact`); where even then the
   bar is short, the menus Show and Sort (`btn-iconed`) keep their icons alone (`data-compact="more"`): a new action
   needs no width of its own, and a title that shortens itself marks its parts `data-fit`.
 - Full screen is the window's, through `useFullscreen` (`src/state/fullscreen.tsx`), never the DOM's
   `requestFullscreen`, which fills only the WebView. Esc leaves it first, unless a dialog, a popover or the slideshow is
-  open: those close themselves.
+  open: those close themselves. On Windows the page stops a pixel short of the screen's bottom edge there
+  (`keep_page_short_of_the_screen` in `app/src/lib.rs`): over a page that fills the screen, AMD's drivers freeze the
+  pointer.
 - A video plays as it is where the WebView's `canPlayType` takes the type the core gives (`src/viewer/playback.ts`),
   converted where it does not and the core says Windows decodes it, else the viewer says what Windows lacks: the
   decision is `decidePlayback`, a pure function, and the player `useVideoPlayer` with `VideoPlayer.tsx`. A frame is

@@ -1,8 +1,7 @@
 // A slideshow: the items one after another, filling the screen, each photo for the seconds chosen and each video to its
 // end, the next fading in over the one before. Its controls show while the mouse moves: back, pause, forward, the
 // seconds per photo, shuffle and the way out. Space pauses, ← and → step, Esc ends it and gives the window its size back.
-// Its buttons are named by labels of its own (data-tip, slideshow.css), never by a title: WebView2's tooltip, a window of
-// its own over the full-screen one, froze the pointer until the slideshow ended.
+// Its buttons are named by labels of its own (data-tip, slideshow.css), drawn over the picture in its own colours.
 
 import { ChevronLeft, ChevronRight, ImageOff, Pause, Play, Shuffle, X } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";

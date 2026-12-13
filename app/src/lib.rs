@@ -472,8 +472,12 @@ fn make_main_window(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         .build()?;
 
     let handle = app.clone();
+    #[cfg(windows)]
+    let main = window.clone();
     window.on_window_event(move |event| match event {
         WindowEvent::CloseRequested { api, .. } if keeps_running(&handle) => api.prevent_close(),
+        #[cfg(windows)]
+        WindowEvent::Resized(size) => keep_page_short_of_the_screen(&main, *size),
         // Files and folders dragged from Explorer: the UI follows them with the keys held, and once they are dropped
         // says which folder they go into and whether they are copied there or moved (`copy_dropped`, `move_dropped`).
         WindowEvent::DragDrop(drag) => {
@@ -497,6 +501,25 @@ fn make_main_window(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             }
         })?;
     Ok(())
+}
+
+/// In full screen the page stops one pixel short of the screen's bottom edge, where the window's own dark background
+/// shows. Over a page that fills the whole screen, AMD's Radeon drivers since 26.9.2 freeze the pointer on screen (the
+/// screen is then the page's alone, flipped to the display without Windows composing it): it stood still in the viewer's
+/// full screen and in a slideshow until Esc, while the page went on. wry sizes the page to the window again at every
+/// change of size, so this follows each one.
+#[cfg(windows)]
+fn keep_page_short_of_the_screen(window: &tauri::WebviewWindow, size: tauri::PhysicalSize<u32>) {
+    if size.height <= 1 || !window.is_fullscreen().unwrap_or(false) {
+        return;
+    }
+    let bounds = tauri::Rect {
+        position: tauri::PhysicalPosition::new(0, 0).into(),
+        size: tauri::PhysicalSize::new(size.width, size.height - 1).into(),
+    };
+    if let Err(error) = AsRef::<tauri::Webview>::as_ref(window).set_bounds(bounds) {
+        log::warn!("could not keep the page short of the screen in full screen: {error}");
+    }
 }
 
 #[cfg(test)]

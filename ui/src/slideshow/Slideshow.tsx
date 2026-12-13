@@ -1,6 +1,8 @@
 // A slideshow: the items one after another, filling the screen, each photo for the seconds chosen and each video to its
 // end, the next fading in over the one before. Its controls show while the mouse moves: back, pause, forward, the
 // seconds per photo, shuffle and the way out. Space pauses, ← and → step, Esc ends it and gives the window its size back.
+// Its buttons are named by labels of its own (data-tip, slideshow.css), never by a title: WebView2's tooltip, a window of
+// its own over the full-screen one, froze the pointer until the slideshow ended.
 
 import { ChevronLeft, ChevronRight, ImageOff, Pause, Play, Shuffle, X } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -317,14 +319,14 @@ export function Slideshow({
           {date && <span className="slideshow-date">{date}</span>}
         </div>
         <div className="slideshow-buttons">
-          <button type="button" className="slideshow-icon" aria-label={t.previous} title={t.previous} onClick={() => go(-1)}>
+          <button type="button" className="slideshow-icon" aria-label={t.previous} data-tip={t.previous} onClick={() => go(-1)}>
             <ChevronLeft size={22} strokeWidth={2} aria-hidden />
           </button>
           <button
             type="button"
             className="slideshow-icon slideshow-play"
             aria-label={playing ? t.pause : t.play}
-            title={playing ? t.pause : t.play}
+            data-tip={playing ? t.pause : t.play}
             onClick={() => setPlaying((value) => !value)}
           >
             {playing ? (
@@ -333,12 +335,12 @@ export function Slideshow({
               <Play size={22} strokeWidth={2} fill="currentColor" aria-hidden />
             )}
           </button>
-          <button type="button" className="slideshow-icon" aria-label={t.next} title={t.next} onClick={() => go(1)}>
+          <button type="button" className="slideshow-icon" aria-label={t.next} data-tip={t.next} onClick={() => go(1)}>
             <ChevronRight size={22} strokeWidth={2} aria-hidden />
           </button>
         </div>
         <div className="slideshow-options">
-          <div className="slideshow-seconds" role="group" aria-label={t.timePerPhoto} title={t.timePerPhoto}>
+          <div className="slideshow-seconds" role="group" aria-label={t.timePerPhoto} data-tip={t.timePerPhoto}>
             {SLIDESHOW_SECONDS.map((seconds) => (
               <button
                 key={seconds}
@@ -355,12 +357,12 @@ export function Slideshow({
             className="slideshow-icon"
             aria-pressed={settings.slideshowShuffle}
             aria-label={t.shuffle}
-            title={t.shuffle}
+            data-tip={t.shuffle}
             onClick={toggleShuffle}
           >
             <Shuffle size={20} strokeWidth={2} aria-hidden />
           </button>
-          <button type="button" className="slideshow-icon" aria-label={t.endSlideshow} title={t.endSlideshow} onClick={close}>
+          <button type="button" className="slideshow-icon" aria-label={t.endSlideshow} data-tip={t.endSlideshow} onClick={close}>
             <X size={22} strokeWidth={2} aria-hidden />
           </button>
         </div>

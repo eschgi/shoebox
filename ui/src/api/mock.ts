@@ -14,6 +14,7 @@ import { createMockReceiving } from "./mockReceive";
 import { mockDuplicates, pairKey } from "./mockDuplicates";
 import { EXPLORER_CLICKS, NO_KEYS } from "../clicks/clicks";
 import { validName } from "../folders/tree";
+import { changed as changedLocal, plausible } from "../taken/dates";
 import type {
   AlbumLink,
   AlbumList,
@@ -44,6 +45,9 @@ import type {
   StartupState,
   SuggestedFolder,
   SystemInfo,
+  TakenChangeInfo,
+  TakenReport,
+  KeptReason,
   Timeline,
   TimelineEntry,
   TimelineFile,
@@ -1104,6 +1108,30 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
     return item;
   }
 
+  /** The last change of each item's date taken, as the core's `taken_change` keeps it, with what Put back restores:
+   *  the item's date before, or the date Shoebox kept before. */
+  const takenChanges = new Map<number, TakenChangeInfo & { restore: Pick<MockItem, "takenLocal" | "takenOffsetMinutes" | "takenSource"> }>();
+
+  /** Why the core keeps an item's date in Shoebox, by its format alone. */
+  function keptReason(item: MockItem): KeptReason | null {
+    const kept = takenChanges.get(item.id)?.kept;
+    if (kept) {
+      return kept;
+    }
+    if (["ARW", "NEF", "DNG", "CR2", "CR3", "RAF", "ORF", "RW2"].includes(item.format)) {
+      return "raw";
+    }
+    return ["GIF", "BMP", "WebM", "MKV", "AVI", "WMV", "MPEG", "MTS"].includes(item.format) ? "format" : null;
+  }
+
+  function liveItem(id: number): MockItem {
+    const item = items.get(id);
+    if (!item || recycled.has(id)) {
+      fail("notFound", `no item ${id}`);
+    }
+    return item;
+  }
+
   function details(id: number): ItemDetails {
     const item = items.get(id);
     if (!item || recycled.has(id)) {
@@ -1134,6 +1162,17 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
       takenLocal: item.takenLocal,
       takenOffsetMinutes: item.takenOffsetMinutes,
       takenSource: item.takenSource,
+      takenChange: (() => {
+        const change = takenChanges.get(item.id);
+        return change
+          ? {
+              beforeLocal: change.beforeLocal,
+              beforeOffsetMinutes: change.beforeOffsetMinutes,
+              beforeSource: change.beforeSource,
+              kept: change.kept,
+            }
+          : null;
+      })(),
       modifiedAt: item.modifiedAt,
       addedAt: item.addedAt,
       camera: item.camera ? { ...item.camera } : null,
@@ -1749,6 +1788,82 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
 
     timeline: (query) => answer(() => timeline(query)),
     itemDetails: (id) => answer(() => details(id)),
+    takenPlan: (itemIds) =>
+      answer(() =>
+        itemIds.map((id) => {
+          const item = liveItem(id);
+          return { id, fileName: item.fileName, kind: item.kind, takenLocal: item.takenLocal, kept: keptReason(item) };
+        }),
+      ),
+    changeTaken: (itemIds, change) =>
+      answer(() => {
+        const moves = itemIds.map((id) => {
+          const item = liveItem(id);
+          const local = changedLocal(change, item.takenLocal);
+          if (!plausible(local)) {
+            fail("invalid", `the date ${local}`);
+          }
+          return { item, local };
+        });
+        const report: TakenReport = { changed: 0, written: 0, kept: [] };
+        for (const { item, local } of moves) {
+          if (local === item.takenLocal) {
+            continue;
+          }
+          const kept = keptReason(item);
+          takenChanges.set(item.id, {
+            beforeLocal: item.takenLocal,
+            beforeOffsetMinutes: item.takenOffsetMinutes,
+            beforeSource: item.takenSource,
+            kept,
+            restore: {
+              takenLocal: item.takenLocal,
+              takenOffsetMinutes: item.takenOffsetMinutes,
+              takenSource: item.takenSource,
+            },
+          });
+          item.takenLocal = local;
+          if (kept) {
+            item.takenSource = "shoebox";
+            report.kept.push({ id: item.id, fileName: item.fileName, reason: kept });
+          } else {
+            if (item.takenSource === "fileName" || item.takenSource === "fileModified") {
+              item.takenSource = item.kind === "video" ? "quickTimeMovieHeader" : "exifOriginal";
+            }
+            item.modifiedAt = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+            item.stamp += 1;
+            report.written += 1;
+          }
+          report.changed += 1;
+        }
+        if (report.changed > 0) {
+          setTimeout(() => emitChange({ items: true, albums: true, folders: false, duplicates: false }), 0);
+        }
+        return report;
+      }),
+    putBackTaken: (itemIds) =>
+      answer(() => {
+        const report: TakenReport = { changed: 0, written: 0, kept: [] };
+        for (const id of itemIds) {
+          const item = liveItem(id);
+          const change = takenChanges.get(id);
+          if (!change) {
+            continue;
+          }
+          takenChanges.delete(id);
+          Object.assign(item, change.restore);
+          if (!change.kept) {
+            item.modifiedAt = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+            item.stamp += 1;
+            report.written += 1;
+          }
+          report.changed += 1;
+        }
+        if (report.changed > 0) {
+          setTimeout(() => emitChange({ items: true, albums: true, folders: false, duplicates: false }), 0);
+        }
+        return report;
+      }),
 
     albums: () =>
       answer<AlbumList>(() => ({

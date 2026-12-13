@@ -4,6 +4,7 @@
 
 import {
   ArrowLeft,
+  CalendarClock,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -38,6 +39,7 @@ import type { Question } from "../folders/Operations";
 import { useI18n } from "../i18n/i18n";
 import { errorText, useBackend, useNavigation, useToast } from "../state/app";
 import { useFullscreen, useIdle } from "../state/fullscreen";
+import { TakenDialog } from "../taken/TakenDialog";
 import { AlbumPicker } from "../timeline/AlbumPicker";
 import { entryAt, entryOf, kindOf, type TimelineModel } from "../timeline/model";
 import { Details } from "./Details";
@@ -237,6 +239,8 @@ export function Viewer({
     [fetchDetails],
   );
   /** After the item joined an album, its details list it. */
+  /** The item whose date taken the dialog changes, while it is open. */
+  const [takenFor, setTakenFor] = useState<number[] | null>(null);
   const refreshDetails = useCallback(() => {
     fetchDetails(itemId).catch(() => undefined);
   }, [fetchDetails, itemId]);
@@ -390,8 +394,11 @@ export function Viewer({
   }, []);
 
   /** What the menu ⋯ does with the item shown. */
-  const more = (action: "copy" | "move" | "rename" | "folders" | "explorer") => {
+  const more = (action: "copy" | "move" | "rename" | "taken" | "folders" | "explorer") => {
     setMoreOpen(false);
+    if (action === "taken") {
+      setTakenFor([itemId]);
+    }
     if (action === "copy" || action === "move") {
       onAsk({ kind: action, selection: { items: [itemId] } });
     } else if (action === "rename" && details) {
@@ -511,6 +518,11 @@ export function Viewer({
                 label={t.renameEllipsis}
                 disabled={!details}
                 onPick={() => more("rename")}
+              />
+              <MenuAction
+                icon={<CalendarClock size={16} strokeWidth={2} aria-hidden />}
+                label={t.changeTakenEllipsis}
+                onPick={() => more("taken")}
               />
               <div className="menu-divider" />
               <MenuAction
@@ -651,9 +663,11 @@ export function Viewer({
               refreshDetails();
               onAdded();
             }}
+            onChanged={refreshDetails}
           />
         )}
       </div>
+      {takenFor && <TakenDialog itemIds={takenFor} onClose={() => setTakenFor(null)} onDone={refreshDetails} />}
     </div>
   );
 }

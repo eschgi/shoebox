@@ -489,6 +489,108 @@ export function makeDe(f: Formatter): Dictionary {
       quickTimeMovieHeader: "Aus dem QuickTime-Header des Videos",
       fileName: "Aus dem Dateinamen",
       fileModified: "Aus dem Änderungsdatum der Datei",
+      shoebox: "Von Shoebox behalten",
+    },
+    changeTakenEllipsis: "Aufnahmedatum ändern…",
+    takenChange: {
+      title: "Aufnahmedatum ändern",
+      summary: (count, when) => `${items(count)}, jetzt ${when}`,
+      shift: "Alle verschieben",
+      set: "Ein Datum für alle",
+      modes: "Wie sich die Daten ändern",
+      firstOne: (name) => `Das erste davon, ${name}`,
+      now: (when) => `jetzt ${when}`,
+      reallyTaken: "wurde tatsächlich aufgenommen am",
+      at: "um",
+      dateOfFirst: "Aufnahmedatum des ersten",
+      timeOfFirst: "Aufnahmezeit des ersten",
+      date: "Datum",
+      time: "Uhrzeit",
+      dateTaken: "Aufnahmedatum",
+      timeTaken: "Aufnahmezeit",
+      keepTimes: "Uhrzeit jedes Elements und damit die Reihenfolge beibehalten",
+      moves: (count, span) =>
+        one(count)
+          ? `Es rückt ${span}.`
+          : `Jedes der ${n(count)} Elemente rückt ${span}, und sie bleiben so weit auseinander wie bisher.`,
+      nothingMoves: "Das ist das jetzige Datum: Nichts verschiebt sich.",
+      later: (parts) => `${parts} später`,
+      earlier: (parts) => `${parts} früher`,
+      days: (count) => (one(count) ? `${n(count)} Tag` : `${n(count)} Tage`),
+      hours: (count) => (one(count) ? `${n(count)} Stunde` : `${n(count)} Stunden`),
+      minutes: (count) => (one(count) ? `${n(count)} Minute` : `${n(count)} Minuten`),
+      seconds: (count) => (one(count) ? `${n(count)} Sekunde` : `${n(count)} Sekunden`),
+      item: "Element",
+      nowColumn: "Jetzt",
+      thenColumn: "Danach",
+      moreShifted: (count) => `und ${n(count)} weitere, jedes gleich verschoben`,
+      moreSet: (count) => `und ${n(count)} weitere, alle am selben Tag`,
+      written: (count) =>
+        one(count)
+          ? "Das neue Datum wird in die Datei geschrieben, beim Foto ins EXIF, beim Video ins Erstellungsdatum, und ihr Änderungsdatum wird heute. „Zurücksetzen“ in den Details macht es rückgängig."
+          : `Die neuen Daten werden in die ${n(count)} Dateien geschrieben, bei Fotos ins EXIF, bei Videos ins Erstellungsdatum, und ihr Änderungsdatum wird heute. „Zurücksetzen“ in den Details macht es rückgängig.`,
+      manyOfThem: (count) => `${n(count)} davon`,
+      kept: {
+        raw: (names, count) =>
+          one(count)
+            ? `${names} ist eine RAW-Datei, die Shoebox nicht ändert: Es behält das Datum selbst.`
+            : `${names} sind RAW-Dateien, die Shoebox nicht ändert: Es behält die Daten selbst.`,
+        format: (names, count) =>
+          one(count)
+            ? `${names} hat kein Datum, das Shoebox schreiben kann: Es behält das Datum selbst.`
+            : `${names} haben kein Datum, das Shoebox schreiben kann: Es behält die Daten selbst.`,
+        noDateField: (names, count) =>
+          one(count)
+            ? `${names} hat kein Datumsfeld zum Schreiben: Shoebox behält das Datum selbst.`
+            : `${names} haben kein Datumsfeld zum Schreiben: Shoebox behält die Daten selbst.`,
+        readOnly: (names, count) =>
+          one(count)
+            ? `${names} ist schreibgeschützt: Shoebox behält das Datum selbst.`
+            : `${names} sind schreibgeschützt: Shoebox behält die Daten selbst.`,
+        offline: (names, count) =>
+          one(count)
+            ? `${names} ist nur online verfügbar, und Shoebox lädt es nicht herunter: Es behält das Datum selbst.`
+            : `${names} sind nur online verfügbar, und Shoebox lädt sie nicht herunter: Es behält die Daten selbst.`,
+        failed: (names, count) =>
+          one(count)
+            ? `${names} konnte nicht geschrieben werden, da es verwendet wurde: Shoebox behält das Datum selbst.`
+            : `${names} konnten nicht geschrieben werden, da sie verwendet wurden: Shoebox behält die Daten selbst.`,
+      },
+      confirm: (count) => (one(count) ? "Datum ändern" : `${n(count)} Daten ändern`),
+      moved: (count, day, written) =>
+        `${items(count)} auf ${day} verschoben` + (written > 0 ? ` · in ${files(written)} geschrieben` : ""),
+      keptCount: (count) => ` · ${n(count)} von Shoebox behalten`,
+      undo: "Rückgängig",
+      putBack: "Zurücksetzen",
+      putBackDone: (count) => (one(count) ? "Datum zurückgesetzt" : `${n(count)} Daten zurückgesetzt`),
+      putBackFailed: (count) =>
+        one(count)
+          ? "Das Datum konnte nicht in die Datei zurückgeschrieben werden"
+          : `${n(count)} Daten konnten nicht in ihre Dateien zurückgeschrieben werden`,
+      change: "Ändern",
+      writtenBy: "von Shoebox geschrieben",
+      before: (when) => `Vorher: ${when}`,
+      writes: "Shoebox schreibt es in die Datei. Ihr Änderungsdatum wird heute.",
+      keptBecause: {
+        raw: "Shoebox behält es selbst: RAW-Dateien ändert es nicht.",
+        format: "Shoebox behält es selbst: Die Datei hat kein Datum, das es schreiben kann.",
+        noDateField: "Shoebox behält es selbst: Die Datei hat kein Datumsfeld zum Schreiben.",
+        readOnly: "Shoebox behält es selbst: Die Datei ist schreibgeschützt.",
+        offline: "Shoebox behält es selbst: Die Datei ist nur online verfügbar.",
+        failed: "Shoebox behält es selbst: Die Datei konnte nicht geschrieben werden.",
+      },
+      invalidDay: "Das ist kein Tag",
+      invalidTime: "Das ist keine Uhrzeit",
+    },
+    calendar: {
+      open: "Im Kalender auswählen",
+      previousMonth: "Vorheriger Monat",
+      nextMonth: "Nächster Monat",
+      previousYear: "Vorheriges Jahr",
+      nextYear: "Nächstes Jahr",
+      chooseMonth: "Monat auswählen",
+      today: "Heute",
+      typeIt: (example) => `Oder eintippen, etwa ${example}`,
     },
     aboveSeaLevel: (height) => `${height} über dem Meer`,
     belowSeaLevel: (depth) => `${depth} unter dem Meer`,

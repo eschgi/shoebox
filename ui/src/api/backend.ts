@@ -27,6 +27,9 @@ import type {
   StartupState,
   SettingsPatch,
   SystemInfo,
+  TakenChange,
+  TakenPlanItem,
+  TakenReport,
   Target,
   Timeline,
   TimelineQuery,
@@ -58,6 +61,12 @@ export interface Backend {
 
   timeline(query: TimelineQuery): Promise<Timeline>;
   itemDetails(id: number): Promise<ItemDetails>;
+  /** The items of a change of the date taken, as its dialog lists them. */
+  takenPlan(itemIds: number[]): Promise<TakenPlanItem[]>;
+  /** Changes the items' date taken: into the files that take it, else in Shoebox. */
+  changeTaken(itemIds: number[], change: TakenChange): Promise<TakenReport>;
+  /** Puts the items' date taken back as it was before its last change. */
+  putBackTaken(itemIds: number[]): Promise<TakenReport>;
 
   albums(): Promise<AlbumList>;
   createAlbum(name: string, itemIds: number[]): Promise<AlbumSummary>;

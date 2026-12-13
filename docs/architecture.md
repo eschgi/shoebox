@@ -121,11 +121,38 @@ The first rule that gives a date wins, and its source is stored with it and show
    that falls on the same day, else midnight), `2024-05-21 14.30.12`.
 5. The file's modified time.
 
-The rules live in `core/src/taken.rs` alone, tested with files written byte by byte and in several time zones.
+The rules live in `core/src/taken/` alone (`mod.rs`), tested with files written byte by byte and in several time
+zones. A date Shoebox keeps for an item, as *Changing the date taken* below says, has the source `shoebox`.
 
 Each item keeps `taken_local` (the wall-clock time where it was taken), `taken_offset_minutes` where known, `taken_utc`,
 `taken_source` and `taken_day`. **A day is the calendar day of the wall clock where the item was taken**, as the camera
 showed it: an evening photo taken in New York stays on its day when the library is viewed in Zurich.
+
+### Changing the date taken
+
+The user changes the date taken of many items at once (*Change the date taken…*: each moved by the same span, or all
+given one day, each keeping its time of day unless a time is given too) or of one in the viewer's details
+(`Library::taken_plan`, `change_taken`, `put_back_taken`; `core/src/taken/change.rs`). A day outside the years a photo
+can be from is refused before anything is written.
+
+- **Into the file** where its format holds the date (`core/src/taken/write.rs`): JPEG (the EXIF of its APP1 segment),
+  PNG (`eXIf`), WebP (`EXIF`), TIFF, HEIC, HEIF and AVIF (their `Exif` item): `DateTimeOriginal` and
+  `DateTimeDigitized` written over in place, each moved by the same span, so that the rules read the new date back and
+  the zone stays as it was. A JPEG or PNG with no EXIF gets a small one with the date alone (`DateTimeOriginal`,
+  `OffsetTimeOriginal`, `SubSecTimeOriginal`), as a video's frame does. MP4, MOV, M4V and 3GP: their QuickTime
+  `creationdate`, its zone kept, and the `mvhd` creation time.
+- **Never over the file where it lies**: it is copied beside itself under a hidden name (`.IMG_1.jpg.shoebox-….tmp`,
+  which the scan leaves out), the copy changed and flushed, and then put in its place at once (`ReplaceFileW` on
+  Windows, which keeps the file's attributes and streams, the Mark of the Web among them; a rename elsewhere). A failure
+  leaves the original as it was and removes the copy. The date modified becomes today.
+- **In Shoebox alone** where the file cannot take it, for a reason the dialog tells before and the details after: a RAW
+  file (never written, whatever it holds), a format with no date to write (GIF, BMP, WebM, MKV, AVI, …), an EXIF with no
+  date field, a file read-only, online only, or one whose writing failed. Such a date has the source `shoebox` and is
+  laid over the file's own each time the indexer reads it.
+- **Put back** undoes an item's last change, one step: the file's dates written back, an EXIF Shoebox added taken away,
+  a date Shoebox keeps given up for the one it kept before or for the file's own. The record of each change is
+  `taken_change`; the indexer reads a written file again as any other, and when it finds a date other than the one
+  Shoebox left, another program changed it: the record goes, and with it Put back.
 
 ### Albums
 
@@ -160,6 +187,7 @@ showed it: an evening photo taken in New York stays on its day when the library 
 | `setting` | `key`, `value` (JSON) |
 | `item_embedding` | `item_id`, `stamp`, `model`, `vector` (1,024 bytes), `compared`: what an item looks like to the image model, and whether it was compared with those before it |
 | `similar_pair` | `first_id`, `second_id`, `distance`: two items that look alike, up to the loosest setting's distance |
+| `taken_change` | `item_id`, `before_local_ms`, `before_offset_minutes`, `before_source` (the date shown before the last change), `undo` (JSON: what was written into the file, or why Shoebox keeps the date and the one it kept before), `file_local_ms`, `file_offset_minutes`, `file_source` (the file's own date as Shoebox left it), `kept_local_ms`, `kept_offset_minutes` (the date Shoebox keeps) |
 | `duplicate_dismissed` | `first_key`, `second_key`: two members kept both of (*Keep all*), by their keys, items' ids and files' ids made negative |
 
 `taken_local_ms` is the wall clock where the item was taken, in milliseconds as if it were UTC: one index orders the
@@ -167,7 +195,8 @@ timeline and groups it into days without a zone. Indices serve it, each other so
 `name_key`, `size_bytes`), an album from a folder (`folder_id`), the indexer's two queues (what waits to be read, what
 waits for its thumbnail) and the scan (`library_folder_id` and `relative_path`, unique); `file` has its own for a folder
 and for each sort. `002_files.sql` adds it to a library made before, and asks for the files folder to join the library
-once (`addFilesFolder`); `003_duplicates.sql` adds the hashes and the three tables of duplicates. The schema is SQL
+once (`addFilesFolder`); `003_duplicates.sql` adds the hashes and the three tables of duplicates; `004_taken_change.sql` the record of
+changed dates taken. The schema is SQL
 files applied in order at start and counted by `PRAGMA user_version`. At 100,000 items the timeline takes some 70 ms in
 a debug build, and every sort under 90 ms (`core/tests/performance.rs`).
 

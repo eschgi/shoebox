@@ -943,6 +943,7 @@ impl Library {
                         taken_local: row.get(9)?,
                         taken_offset_minutes: row.get(10)?,
                         taken_source: taken::source_from_code(&source),
+                        taken_change: None,
                         modified_at: time::rfc3339(modified_at),
                         added_at: time::rfc3339(added_at),
                         camera: (camera != CameraInfo::default()).then_some(camera),
@@ -956,7 +957,27 @@ impl Library {
             .optional()?;
         let (mut details, folder_id) = details.ok_or_else(|| Error::NotFound(format!("item {id}")))?;
         details.albums = albums::links(&connection, id, folder_id, self.inner.settings().folder_albums)?;
+        details.taken_change = taken::change::info(&connection, id)?;
         Ok(details)
+    }
+
+    /// The items of a change of the date taken, as its dialog lists them: each one's date now, and why its new date
+    /// would stay in Shoebox, where that is known before its file is read.
+    pub fn taken_plan(&self, item_ids: &[i64]) -> Result<Vec<TakenPlanItem>> {
+        taken::change::plan(&self.inner, item_ids)
+    }
+
+    /// Changes the items' date taken (`docs/architecture.md`, *Changing the date taken*): written into each file
+    /// whose format takes it, a copy beside it put in its place, and kept in Shoebox for the others. Only the last
+    /// change of each item can be put back.
+    pub fn change_taken(&self, item_ids: &[i64], change: &TakenChange) -> Result<TakenReport> {
+        taken::change::change(&self.inner, item_ids, change)
+    }
+
+    /// Puts the items' date taken back as it was before its last change: *Put back* in the details, and *Undo* after
+    /// a change.
+    pub fn put_back_taken(&self, item_ids: &[i64]) -> Result<TakenReport> {
+        taken::change::put_back(&self.inner, item_ids)
     }
 
     /// The item's file, for *Show in Explorer* and *Open in the default app*.

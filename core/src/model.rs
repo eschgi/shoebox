@@ -47,6 +47,83 @@ pub enum TakenSource {
     FileName,
     /// The file's modified time, when nothing else tells.
     FileModified,
+    /// A date the user gave a file Shoebox does not write into: Shoebox keeps it in its own place of the file's.
+    Shoebox,
+}
+
+/// A change of the date taken of items, as the user asks for it (`Library::change_taken`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum TakenChange {
+    /// Every item moves by the same span, so that they keep their order and their distance.
+    Shift { seconds: i64 },
+    /// Every item gets the same day, `2026-11-28`, and the time `16:42` or `16:42:07`; without one, each keeps its own
+    /// time of day.
+    Set { date: String, time: Option<String> },
+}
+
+/// Why an item's date taken stays in Shoebox rather than in its file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum KeptReason {
+    /// A RAW file, which Shoebox leaves as the camera wrote it.
+    Raw,
+    /// A format without a date Shoebox can write: GIF, BMP, WebM, MKV, AVI, WMV, MPEG, MTS.
+    Format,
+    /// Its EXIF has no date field to move, or a WebP has no EXIF.
+    NoDateField,
+    /// The file is read-only.
+    ReadOnly,
+    /// The file is online only (OneDrive): writing would download it.
+    Offline,
+    /// Writing failed: the file is in use, or the drive refused.
+    Failed,
+}
+
+/// An item as the dialog *Change the date taken* lists it, before the change.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TakenPlanItem {
+    pub id: i64,
+    pub file_name: String,
+    pub kind: ItemKind,
+    /// `2026-11-28T16:42:07`.
+    pub taken_local: String,
+    /// Why its date will stay in Shoebox, where it is known before the file is read.
+    pub kept: Option<KeptReason>,
+}
+
+/// An item whose new date stays in Shoebox.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TakenKept {
+    pub id: i64,
+    pub file_name: String,
+    pub reason: KeptReason,
+}
+
+/// What a change of the date taken, or putting it back, did.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TakenReport {
+    /// The items whose date changed.
+    pub changed: u32,
+    /// Of those, the ones whose files took it.
+    pub written: u32,
+    /// The ones whose date Shoebox keeps instead, and why; putting back, those whose files could not be written.
+    pub kept: Vec<TakenKept>,
+}
+
+/// The last change of an item's date taken, which *Put back* undoes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TakenChangeInfo {
+    /// The date before it, `2026-11-28T16:42:07`, its offset and where it came from.
+    pub before_local: String,
+    pub before_offset_minutes: Option<i32>,
+    pub before_source: TakenSource,
+    /// Whether Shoebox keeps the date rather than the file, and why.
+    pub kept: Option<KeptReason>,
 }
 
 /// What the timeline is sorted by.
@@ -275,6 +352,8 @@ pub struct ItemDetails {
     /// The zone's offset from UTC in minutes, where known.
     pub taken_offset_minutes: Option<i32>,
     pub taken_source: TakenSource,
+    /// The last change of the date taken, while it can be put back.
+    pub taken_change: Option<TakenChangeInfo>,
     /// The file's modified time, RFC 3339 in UTC.
     pub modified_at: String,
     /// When Shoebox first found the file, RFC 3339 in UTC.

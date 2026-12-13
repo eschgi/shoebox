@@ -8,8 +8,12 @@ paths:
 - `core/` is `shoebox-core`: all Shoebox knows and does, without a UI. `Library` (`src/lib.rs`) is its whole API and
   `src/model.rs` its values, which `ui/src/api/types.ts` mirrors field for field: a change to one is a change to the
   other, and to `app/src/commands.rs` where a command passes it on.
-- The date taken has its rules in `src/taken.rs` alone, stored with their source; every other module reads `taken_*`
-  from the database.
+- The date taken has its rules in `src/taken/mod.rs` alone, stored with their source; every other module reads
+  `taken_*` from the database. Changing it (`src/taken/change.rs`) writes it into the file through `src/taken/write.rs`
+  alone: only the date fields the rules read, moved by one span and as long as they were (an EXIF of its own where a
+  JPEG or PNG has none), into a hidden copy beside the file that `platform::replace_file` puts in its place, under
+  `Indexer::hold_files`. A RAW file is never written; its date, and any the file cannot take, is kept in `taken_change`
+  and laid over the file's by `change::applied` each time the indexer reads it.
 - The schema is `src/db/library/*.sql` and `src/db/thumbnails/*.sql`, applied in order and counted by
   `PRAGMA user_version`. Until the first release `001_initial.sql` changes in place; after it, a change is a new
   numbered file, and one that shipped is never edited.
@@ -31,7 +35,8 @@ paths:
   Receiving (`src/receive/finish.rs`) puts what a phone sends as new files renamed without ever replacing one: photos
   and videos into the upload folder, every other file into the files folder, programs, scripts and shortcuts as well;
   all but photos and videos marked from elsewhere, `platform::mark_from_elsewhere`. `save_video_frame` (`src/frame.rs`)
-  writes a new JPEG beside the video, `create_new` under a free name. Converted videos go into `videos\` in the data
+  writes a new JPEG beside the video, `create_new` under a free name. `change_taken` writes the date taken alone into
+  the file (above). Converted videos go into `videos\` in the data
   folder alone (`src/video/cache.rs`).
 - Videos (`src/video/`): the core tells a video's codecs (`bmff::read_tracks`, and Media Foundation on Windows) and
   whether the system decodes it; the WebView decides what it plays as it is (`canPlayType` in the UI). Converting is

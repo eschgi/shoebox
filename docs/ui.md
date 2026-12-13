@@ -71,7 +71,8 @@ the repository; what was decided is written down here.
   months keeps the item at the top where it was.
 - **Viewer**, always on black. The top bar has the way back, the file name, the date and the item's place in its day (*4
   of 9*), *Add to album*, *Slideshow* (from this item on), *Open in the default app*, *Move to the Recycle Bin*, ⋯
-  (*Copy to…*, *Move to…*, *Rename…*, *Show in Folders*, *Show in Explorer*), *Full screen* and *Details*. Arrows to
+  (*Copy to…*, *Move to…*, *Rename…*, *Change the date taken…*, *Show in Folders*, *Show in Explorer*), *Full screen*
+  and *Details*. Arrows to
   either side; the day's items in a strip below, a thumbnail that could not be made marked quietly in its place.
   *Details*: Taken (with where the date comes from), Camera, File (with *Show in Explorer* and *Copy path*), Location
   (with *Open in a map*, which opens OpenStreetMap in the system's browser), Albums (the album of its folder and the
@@ -80,6 +81,21 @@ the repository; what was decided is written down here.
   a second; its codec, HDR and bit rate; its sound; and how Shoebox plays it (*Plays in Shoebox as it is*, *Converted
   for playback with Windows' codecs*, *Windows lacks its decoder*). In full screen the item fills the screen, and the
   bars float over it and fade away with the arrows while the mouse rests.
+- **The date taken, changed.** In the details, Taken has *Change*, which turns it into a date field and a time field in
+  place, with a line on what happens (*Shoebox writes it into the file. Its date modified becomes today.*, or why Shoebox
+  keeps it for itself) and *Save* and *Cancel*. A date changed since shows *· written by Shoebox* or, as its source,
+  *Kept by Shoebox* with why, then *Before: 28 Nov 2026, 14:03* and *Put back*, which undoes the last change.
+  For many, *Change the date taken…* (in the selection bar's ⋯, a tile's menu and the viewer's ⋯) opens a dialog: *9
+  items, now Saturday 28 November, 08:12 – 19:40*, then two ways: *Shift them all* (*The first of them, IMG_0931.jpg,
+  was really taken on* a date *at* a time; *Each of the 9 moves 1 day later, and they stay as far apart as they were.*)
+  or *Give them one date* (a date, and a time greyed while *Keep each one's time of day, and so their order* is on).
+  Below, the first four as *Now* and *Then*, *and 5 more…*, and which files keep their date in Shoebox and why (a RAW
+  file, a format with no date to write, read-only, online only). The primary button counts: *Change 9 dates*. The toast
+  says *Moved 9 items to Sunday 29 November · written into 9 files* (*· 2 kept by Shoebox*) with *Undo*.
+- **A date field** is a text field in the order of Windows' region (*28/11/2026*, *28.11.2026*, *11/28/2026*) with a
+  calendar button beside it: the app's own calendar, Monday first, a month of days (a click on its title shows the
+  year's months), *Previous month* and *Next month*, *Today*, and *Or type it, as 28/11/2026*. A day that is no day,
+  or outside the years a photo can be from, is said under the field and nothing is changed.
 - **The video player**: the track across the bottom, with what is read ahead and, under the pointer, the frame there
   and its time; below it *Back 10 seconds*, *Play*, *Forward 10 seconds*, the time (*0:12 / 0:42*, or the time left,
   *−0:30*, at a click, which is kept), and on the right *Speed* (a menu of 0.25× to 2×, *Normal* checked), *Repeat*,
@@ -345,6 +361,8 @@ in every language, though Italian writes its weekdays and months small inside a 
 | --- | --- | --- | --- |
 | item, *9 items*, *9 selected* | Element, *9 Elemente*, *9 ausgewählt* | elemento, *9 elementi*, *9 selezionati* | a photo or a video |
 | date taken, *Taken* | Aufnahmedatum, *Aufnahme* | data acquisizione, *Acquisizione* | the date from the item's own data (`docs/architecture.md`), with where it came from |
+| *Change the date taken…*, *Shift them all*, *Give them one date* | *Aufnahmedatum ändern…*, *Alle verschieben*, *Ein Datum für alle* | *Cambia la data di acquisizione…*, *Spostali tutti*, *Dai a tutti una data* | the dialog that changes the date taken of many, and its two ways |
+| *Kept by Shoebox*, *Put back* | *Von Shoebox behalten*, *Zurücksetzen* | *Tenuta da Shoebox*, *Ripristina* | a date the file cannot take, which Shoebox keeps; undoes the last change of a date taken |
 | date modified, date added | Änderungsdatum, hinzugefügt am | ultima modifica, data di aggiunta | the file's last change; when Shoebox first found it |
 | *Timeline* | *Zeitachse* | *Cronologia* | the home page |
 | *Group by*, *Day*, *Month* | *Gruppieren nach*, *Tag*, *Monat* | *Raggruppa per*, *Giorno*, *Mese* | how the timeline groups its dates, in the sort menu |

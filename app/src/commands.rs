@@ -7,7 +7,8 @@ use shoebox_core::{
     AlbumList, AlbumSummary, CacheInfo, CopyReport, DuplicateList, DuplicateOutcome, DuplicateResolution, ErrorCode,
     FolderCount, FolderNode, IndexStatus, ItemDetails, Library, LibraryFolderInfo, MissingCodec, MoveReport,
     ReceiveState, ReceiveStatus, SavedFrame, SearchOverview, SearchQuery, SearchResults, Selection, Settings,
-    SettingsPatch, SystemInfo, Target, Timeline, TimelineQuery, VideoCacheInfo, VideoInfo, VideoPreparation,
+    SettingsPatch, SystemInfo, TakenChange, TakenPlanItem, TakenReport, Target, Timeline, TimelineQuery,
+    VideoCacheInfo, VideoInfo, VideoPreparation,
 };
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
@@ -153,6 +154,28 @@ pub async fn timeline(state: State<'_, AppState>, query: TimelineQuery) -> Comma
 #[tauri::command]
 pub async fn item_details(state: State<'_, AppState>, id: i64) -> CommandResult<ItemDetails> {
     with_library(&state, move |library| library.item_details(id)).await
+}
+
+/// The items of a change of the date taken, as its dialog lists them.
+#[tauri::command]
+pub async fn taken_plan(state: State<'_, AppState>, item_ids: Vec<i64>) -> CommandResult<Vec<TakenPlanItem>> {
+    with_library(&state, move |library| library.taken_plan(&item_ids)).await
+}
+
+/// Changes the items' date taken: into the files that take it, else in Shoebox.
+#[tauri::command]
+pub async fn change_taken(
+    state: State<'_, AppState>,
+    item_ids: Vec<i64>,
+    change: TakenChange,
+) -> CommandResult<TakenReport> {
+    with_library(&state, move |library| library.change_taken(&item_ids, &change)).await
+}
+
+/// Puts the items' date taken back as it was before its last change.
+#[tauri::command]
+pub async fn put_back_taken(state: State<'_, AppState>, item_ids: Vec<i64>) -> CommandResult<TakenReport> {
+    with_library(&state, move |library| library.put_back_taken(&item_ids)).await
 }
 
 #[tauri::command]

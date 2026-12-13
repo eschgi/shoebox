@@ -27,6 +27,7 @@ use windows::Win32::Storage::FileSystem::{
     COPYFILE_FLAGS, COPYPROGRESSROUTINE_PROGRESS, CopyFileExW, FILE_ATTRIBUTE_HIDDEN, FILE_FLAGS_AND_ATTRIBUTES,
     GetDiskFreeSpaceExW, GetFileAttributesW, GetVolumeInformationW, GetVolumePathNameW, INVALID_FILE_ATTRIBUTES,
     LPPROGRESS_ROUTINE_CALLBACK_REASON, MOVEFILE_WRITE_THROUGH, MoveFileExW, PROGRESS_CANCEL, PROGRESS_CONTINUE,
+    REPLACEFILE_IGNORE_ACL_ERRORS, REPLACEFILE_IGNORE_MERGE_ERRORS, REPLACEFILE_WRITE_THROUGH, ReplaceFileW,
     SetFileAttributesW,
 };
 use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance};
@@ -348,6 +349,24 @@ pub fn rename_no_replace(from: &Path, to: &Path) -> io::Result<()> {
             windows::core::PCWSTR(from.as_ptr()),
             windows::core::PCWSTR(to.as_ptr()),
             MOVEFILE_WRITE_THROUGH,
+        )
+    }
+    .map_err(|error| io::Error::from_raw_os_error(error.code().0 & 0xffff))
+}
+
+/// Puts a file in place of another under its name: the replaced file's attributes, ACLs, creation time and identity
+/// stay, as an editor's save keeps them.
+pub fn replace_file(replaced: &Path, replacement: &Path) -> io::Result<()> {
+    let (replaced, replacement) = (wide(replaced), wide(replacement));
+    // SAFETY: two NUL-terminated paths and no backup file.
+    unsafe {
+        ReplaceFileW(
+            windows::core::PCWSTR(replaced.as_ptr()),
+            windows::core::PCWSTR(replacement.as_ptr()),
+            windows::core::PCWSTR::null(),
+            REPLACEFILE_WRITE_THROUGH | REPLACEFILE_IGNORE_MERGE_ERRORS | REPLACEFILE_IGNORE_ACL_ERRORS,
+            None,
+            None,
         )
     }
     .map_err(|error| io::Error::from_raw_os_error(error.code().0 & 0xffff))

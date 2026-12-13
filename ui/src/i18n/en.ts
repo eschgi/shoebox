@@ -11,6 +11,7 @@ import type {
   FileKind,
   GroupBy,
   ItemKind,
+  KeptReason,
   MissingCodec,
   NetworkKind,
   ReceiveState,
@@ -515,7 +516,106 @@ export function makeEn(f: Formatter) {
       quickTimeMovieHeader: "From the video’s QuickTime header",
       fileName: "From the file name",
       fileModified: "From the file’s date modified",
+      shoebox: "Kept by Shoebox",
     } satisfies Record<TakenSource, string>,
+    changeTakenEllipsis: "Change the date taken…",
+    takenChange: {
+      title: "Change the date taken",
+      summary: (count: number, when: string) => `${items(count)}, now ${when}`,
+      shift: "Shift them all",
+      set: "Give them one date",
+      modes: "How the dates change",
+      firstOne: (name: string) => `The first of them, ${name}`,
+      now: (when: string) => `now ${when}`,
+      reallyTaken: "was really taken on",
+      at: "at",
+      dateOfFirst: "Date the first was taken",
+      timeOfFirst: "Time the first was taken",
+      date: "Date",
+      time: "Time",
+      dateTaken: "Date taken",
+      timeTaken: "Time taken",
+      keepTimes: "Keep each one’s time of day, and so their order",
+      moves: (count: number, span: string) =>
+        one(count) ? `It moves ${span}.` : `Each of the ${n(count)} moves ${span}, and they stay as far apart as they were.`,
+      nothingMoves: "That is when it is now: nothing moves.",
+      later: (parts: string) => `${parts} later`,
+      earlier: (parts: string) => `${parts} earlier`,
+      days: (count: number) => (one(count) ? `${n(count)} day` : `${n(count)} days`),
+      hours: (count: number) => (one(count) ? `${n(count)} hour` : `${n(count)} hours`),
+      minutes: (count: number) => (one(count) ? `${n(count)} minute` : `${n(count)} minutes`),
+      seconds: (count: number) => (one(count) ? `${n(count)} second` : `${n(count)} seconds`),
+      item: "Item",
+      nowColumn: "Now",
+      thenColumn: "Then",
+      moreShifted: (count: number) => `and ${n(count)} more, each moved the same`,
+      moreSet: (count: number) => `and ${n(count)} more, all on the same day`,
+      written: (count: number) =>
+        one(count)
+          ? "The new date is written into its file, a photo’s EXIF or a video’s creation date, and its date modified becomes today. Put back, in the details, undoes it."
+          : `The new dates are written into the ${n(count)} files, the photos’ EXIF and the videos’ creation date, and their date modified becomes today. Put back, in the details, undoes it.`,
+      /** Those whose date Shoebox keeps, named, or counted where they are many. */
+      manyOfThem: (count: number) => `${n(count)} of them`,
+      kept: {
+        raw: (names: string, count: number) =>
+          one(count)
+            ? `${names} is a RAW file, which Shoebox doesn’t change: it keeps that date for itself.`
+            : `${names} are RAW files, which Shoebox doesn’t change: it keeps their dates for itself.`,
+        format: (names: string, count: number) =>
+          one(count)
+            ? `${names} has no date Shoebox can write: it keeps that date for itself.`
+            : `${names} have no date Shoebox can write: it keeps their dates for itself.`,
+        noDateField: (names: string, count: number) =>
+          one(count)
+            ? `${names} has no date field to write: Shoebox keeps that date for itself.`
+            : `${names} have no date field to write: Shoebox keeps their dates for itself.`,
+        readOnly: (names: string, count: number) =>
+          one(count)
+            ? `${names} is read-only: Shoebox keeps that date for itself.`
+            : `${names} are read-only: Shoebox keeps their dates for itself.`,
+        offline: (names: string, count: number) =>
+          one(count)
+            ? `${names} is online only, and Shoebox doesn’t download it: it keeps that date for itself.`
+            : `${names} are online only, and Shoebox doesn’t download them: it keeps their dates for itself.`,
+        failed: (names: string, count: number) =>
+          one(count)
+            ? `${names} couldn’t be written, as it was in use: Shoebox keeps that date for itself.`
+            : `${names} couldn’t be written, as they were in use: Shoebox keeps their dates for itself.`,
+      } satisfies Record<KeptReason, (names: string, count: number) => string>,
+      confirm: (count: number) => (one(count) ? "Change the date" : `Change ${n(count)} dates`),
+      moved: (count: number, day: string, written: number) =>
+        `Moved ${items(count)} to ${day}` + (written > 0 ? ` · written into ${files(written)}` : ""),
+      keptCount: (count: number) => ` · ${n(count)} kept by Shoebox`,
+      undo: "Undo",
+      putBack: "Put back",
+      putBackDone: (count: number) => (one(count) ? "Put the date back" : `Put ${n(count)} dates back`),
+      putBackFailed: (count: number) =>
+        one(count) ? "The date couldn’t be put back into its file" : `${n(count)} dates couldn’t be put back into their files`,
+      change: "Change",
+      writtenBy: "written by Shoebox",
+      before: (when: string) => `Before: ${when}`,
+      writes: "Shoebox writes it into the file. Its date modified becomes today.",
+      keptBecause: {
+        raw: "Shoebox keeps it for itself: it doesn’t change RAW files.",
+        format: "Shoebox keeps it for itself: the file has no date it can write.",
+        noDateField: "Shoebox keeps it for itself: the file has no date field to write.",
+        readOnly: "Shoebox keeps it for itself: the file is read-only.",
+        offline: "Shoebox keeps it for itself: the file is online only.",
+        failed: "Shoebox keeps it for itself: the file couldn’t be written.",
+      } satisfies Record<KeptReason, string>,
+      invalidDay: "That is no day",
+      invalidTime: "That is no time",
+    },
+    calendar: {
+      open: "Choose on a calendar",
+      previousMonth: "Previous month",
+      nextMonth: "Next month",
+      previousYear: "Previous year",
+      nextYear: "Next year",
+      chooseMonth: "Choose a month",
+      today: "Today",
+      typeIt: (example: string) => `Or type it, as ${example}`,
+    },
     aboveSeaLevel: (height: string) => `${height} above sea level`,
     belowSeaLevel: (depth: string) => `${depth} below sea level`,
     openInMap: "Open in a map",

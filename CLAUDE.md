@@ -55,8 +55,10 @@ without the system's thumbnails of HEIC, RAW and videos, and unpackaged.
   files and folders to a folder and renaming them (never replacing a file), making a folder, moving to the Recycle Bin
   (never deleting outright), receiving from a phone, which puts what it sends into the upload folder or the files folder
   as new files, never over one (every file but a photo or a video gets the Mark of the Web a browser gives a download),
-  and saving a video's frame as a new photo beside it, never over a file. No metadata is written back into a file. A
-  video the WebView cannot play is converted into a copy in the data folder, never beside the original.
+  saving a video's frame as a new photo beside it, never over a file, and changing the date taken. That is the one
+  metadata written into a file, and only into photos and videos whose format holds it: a copy beside the file is changed
+  and then replaces it; a RAW file and every other format keeps its new date in Shoebox alone. A video the WebView
+  cannot play is converted into a copy in the data folder, never beside the original.
 - **The date taken has one home**: one module of `core/` holds its rules, tested with real sample files, and every view
   reads `taken_day` and `taken_local` from the database rather than working a date out again.
 - **No network requests** from the app: no telemetry, no fetched fonts or map tiles. While *Receive* is on, it answers

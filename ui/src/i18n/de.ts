@@ -70,9 +70,55 @@ export function makeDe(f: Formatter): Dictionary {
     settings: "Einstellungen",
     folder: "Ordner",
 
+    // Duplicates
+    duplicatesPage: "Duplikate",
+    duplicatesSummary: (groupCount, bytes) =>
+      `${one(groupCount) ? `${n(groupCount)} Gruppe` : `${n(groupCount)} Gruppen`} · ${bytes} freizugeben`,
+    stillComparing: (count) =>
+      one(count) ? `Wird noch verglichen: ${n(count)} Datei oder Foto` : `Wird noch verglichen: ${n(count)} Dateien und Fotos`,
+    lookAlike: "Fotos und Videos, die gleich aussehen",
+    similarChoices: { off: "Aus", strict: "Streng", normal: "Normal", loose: "Großzügig" },
+    similarDetail: {
+      off: "Nur Dateien, die Byte für Byte gleich sind.",
+      strict: "Dateien, die Byte für Byte gleich sind, und Fotos und Videos, die verkleinert oder neu gespeichert wurden, wie ein Messenger sie sendet.",
+      normal: "Auch Kopien, die etwas zugeschnitten, heller oder dunkler gemacht oder bearbeitet wurden.",
+      loose: "Auch Fotos, die kurz nacheinander vom Gleichen aufgenommen wurden: Sehen Sie sich jedes an, bevor es geht.",
+    },
+    duplicatesNote:
+      "Shoebox vergleicht allein auf diesem PC: die Bytes von Dateien gleicher Größe und wie Fotos und Videos aussehen, mit einem Bildmodell, das es mitbringt. Nichts verlässt den PC.",
+    identical: "Byte für Byte gleich",
+    alike: "Sehen gleich aus",
+    groupWhat: (count, bytes) => `${n(count)} Dateien · ${bytes}`,
+    keep: "Behalten",
+    toRecycleBin: "In den Papierkorb",
+    suggested: "Vorgeschlagen",
+    keepOrNot: (name, kept) =>
+      kept ? `${name} behalten: Klicken, um es in den Papierkorb zu verschieben` : `${name} kommt in den Papierkorb: Klicken, um es zu behalten`,
+    keepAll: "Alle behalten",
+    keepAllDone: "Alle behalten: Sie werden nicht mehr zusammen gezeigt.",
+    recycleSome: (count) => `${n(count)} in den Papierkorb verschieben`,
+    resolveAll: "Alle auflösen…",
+    resolveAllQuestion: (count) =>
+      one(count) ? `${n(count)} Duplikat in den Papierkorb verschieben?` : `${n(count)} Duplikate in den Papierkorb verschieben?`,
+    resolveAllDetail: (groupCount) =>
+      `${one(groupCount) ? "In der Gruppe" : `In jeder der ${n(groupCount)} Gruppen`} bleibt, was mit „Behalten“ markiert ist, das vorgeschlagene, wenn Sie nichts gewählt haben; bleibt es allein, kommt es in die Alben, in denen die anderen waren. Was geht, lässt sich aus dem Papierkorb wiederherstellen.`,
+    resolvedToast: (count, failed) =>
+      failed > 0
+        ? `${n(count)} in den Papierkorb verschoben; ${n(failed)} ließen sich nicht verschieben`
+        : `${n(count)} in den Papierkorb verschoben`,
+    pixels: (width, height) => `${n(width)} × ${n(height)}`,
+    inAlbums: (count) => (one(count) ? `In ${n(count)} Album` : `In ${n(count)} Alben`),
+    detailsCount: (count) =>
+      count === 0 ? "Keine eigenen Angaben" : one(count) ? `${n(count)} eigene Angabe` : `${n(count)} eigene Angaben`,
+    noDuplicates: "Keine Duplikate",
+    noDuplicatesDetail: "Keine zwei Dateien sind Byte für Byte gleich, und keine Fotos oder Videos sehen gleich aus.",
+    noDuplicatesYet: "Noch keine gefunden. Shoebox vergleicht im Hintergrund weiter.",
+    showMoreGroups: (count) => `${n(count)} weitere zeigen`,
+
     upToDate: "Aktuell",
     indexing: "Indizierung",
     makingThumbnails: "Miniaturen werden erstellt",
+    comparingDuplicates: "Duplikate werden gesucht",
     paused: "Angehalten",
     itemsOf: (done, total) => `${n(done)} von ${itemsDative(total)}`,
     lookingIn: (path) => `Wird durchsucht: ${path}`,

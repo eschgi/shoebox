@@ -11,6 +11,7 @@ import type { Backend, DragKeys, ExplorerDrag, ThumbnailSize } from "./backend";
 import { generateLibrary, type MockFolder, type MockItem, type MockLanguage, type MockLibrary } from "./mockLibrary";
 import { createMockFiles, fileKindOf, namesFor, type MockFile } from "./mockFiles";
 import { createMockReceiving } from "./mockReceive";
+import { mockDuplicates, pairKey } from "./mockDuplicates";
 import { EXPLORER_CLICKS, NO_KEYS } from "../clicks/clicks";
 import { validName } from "../folders/tree";
 import type {
@@ -431,6 +432,7 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
     videoMuted: false,
     recentSearches: [],
     clicks: EXPLORER_CLICKS,
+    similarDuplicates: "normal",
     ...options.settings,
   };
 
@@ -643,7 +645,7 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
           if (readNow > 0 || before > 0) {
             thumbnailsDone = Math.max(thumbnailsDone, read.size - 140);
             if (tickCount % 4 === 0 || queue.length === 0) {
-              emitChange({ items: true, albums: true, folders: true });
+              emitChange({ items: true, albums: true, folders: true, duplicates: true });
             }
             emitStatus();
             return;
@@ -658,7 +660,7 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
             for (const folder of libraryFolders) {
               folder.rescanUntil = 0;
             }
-            emitChange({ items: false, albums: false, folders: true });
+            emitChange({ items: false, albums: false, folders: true, duplicates: false });
             emitStatus();
           }
         }, TICK_MS);
@@ -1268,9 +1270,50 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
     }
   }
 
+  /** Moves items, files and folders to the Recycle Bin, as the core's `recycle`; returns how many went. */
+  function recycle(selection: Selection): number {
+    let moved = 0;
+    for (const id of selection.items ?? []) {
+      if (items.has(id) && !recycled.has(id)) {
+        recycled.add(id);
+        moved += 1;
+      }
+    }
+    for (const id of selection.files ?? []) {
+      if (files.remove(id)) {
+        moved += 1;
+      }
+    }
+    for (const id of selection.folders ?? []) {
+      const folder = folders.get(id);
+      if (folder && folder.parentPath !== "") {
+        forget(folder);
+        moved += 1;
+      }
+    }
+    changedEverything();
+    return moved;
+  }
+
+  /** Pairs of duplicates kept both of. */
+  const dismissedDuplicates = new Set<string>();
+  const dismissDuplicates = (keys: readonly number[]) => {
+    keys.forEach((a, index) => keys.slice(index + 1).forEach((b) => dismissedDuplicates.add(pairKey(a, b))));
+  };
+  const duplicateGroups = () =>
+    mockDuplicates({
+      items: shownItems(),
+      files: shownFiles(),
+      similar: settings.similarDuplicates,
+      dismissed: dismissedDuplicates,
+      folderOfItem: (item) => folders.get(item.folderId)!,
+      folderIdOfFile: folderIdOf,
+      albumsOf: (id) => [...ownAlbums.values()].filter((album) => album.itemIds.includes(id)).length,
+    });
+
   const changedEverything = () =>
     setTimeout(() => {
-      emitChange({ items: true, albums: true, folders: true });
+      emitChange({ items: true, albums: true, folders: true, duplicates: true });
       emitStatus();
       // Those a phone sent leave the page From phone too.
       emitReceive();
@@ -1637,9 +1680,13 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
     setSettings: (patch) =>
       answer(() => {
         const folderAlbumsBefore = settings.folderAlbums;
+        const similarBefore = settings.similarDuplicates;
         settings = { ...settings, ...patch };
         if (settings.folderAlbums !== folderAlbumsBefore) {
-          setTimeout(() => emitChange({ items: false, albums: true, folders: false }), 0);
+          setTimeout(() => emitChange({ items: false, albums: true, folders: false, duplicates: false }), 0);
+        }
+        if (settings.similarDuplicates !== similarBefore) {
+          setTimeout(() => emitChange({ items: false, albums: false, folders: false, duplicates: true }), 0);
         }
         return { ...settings };
       }),
@@ -1660,7 +1707,7 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
           }
         }
         setTimeout(() => {
-          emitChange({ items: true, albums: true, folders: true });
+          emitChange({ items: true, albums: true, folders: true, duplicates: true });
           emitStatus();
         }, 0);
         return libraryFolders.map(folderInfo);
@@ -1673,7 +1720,7 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
         libraryFolders = libraryFolders.filter((folder) => folder.id !== id);
         refreshPresent();
         setTimeout(() => {
-          emitChange({ items: true, albums: true, folders: true });
+          emitChange({ items: true, albums: true, folders: true, duplicates: true });
           emitStatus();
         }, 0);
       }),
@@ -1685,7 +1732,7 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
           }
         }
         setTimeout(() => {
-          emitChange({ items: false, albums: false, folders: true });
+          emitChange({ items: false, albums: false, folders: true, duplicates: false });
           emitStatus();
         }, 0);
       }),
@@ -1713,7 +1760,7 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
         const album: OwnAlbum = { id: nextAlbumId++, name, itemIds: [...new Set(itemIds)], changedAt: "" };
         touch(album);
         ownAlbums.set(album.id, album);
-        setTimeout(() => emitChange({ items: false, albums: true, folders: false }), 0);
+        setTimeout(() => emitChange({ items: false, albums: true, folders: false, duplicates: false }), 0);
         return ownSummary(album);
       }),
     addToAlbum: (albumId, itemIds) =>
@@ -1727,7 +1774,7 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
           }
         }
         touch(album);
-        setTimeout(() => emitChange({ items: false, albums: true, folders: false }), 0);
+        setTimeout(() => emitChange({ items: false, albums: true, folders: false, duplicates: false }), 0);
         return ownSummary(album);
       }),
     removeFromAlbum: (albumId, itemIds) =>
@@ -1736,21 +1783,21 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
         const removed = new Set(itemIds);
         album.itemIds = album.itemIds.filter((id) => !removed.has(id));
         touch(album);
-        setTimeout(() => emitChange({ items: true, albums: true, folders: false }), 0);
+        setTimeout(() => emitChange({ items: true, albums: true, folders: false, duplicates: true }), 0);
       }),
     renameAlbum: (albumId, name) =>
       answer(() => {
         const album = ownAlbum(albumId);
         album.name = name;
         touch(album);
-        setTimeout(() => emitChange({ items: false, albums: true, folders: false }), 0);
+        setTimeout(() => emitChange({ items: false, albums: true, folders: false, duplicates: false }), 0);
         return ownSummary(album);
       }),
     deleteAlbum: (albumId) =>
       answer(() => {
         ownAlbum(albumId);
         ownAlbums.delete(albumId);
-        setTimeout(() => emitChange({ items: false, albums: true, folders: false }), 0);
+        setTimeout(() => emitChange({ items: false, albums: true, folders: false, duplicates: false }), 0);
       }),
     hideFolderAlbum: (folderId, hidden) =>
       answer(() => {
@@ -1762,7 +1809,7 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
         } else {
           hiddenFolders.delete(folderId);
         }
-        setTimeout(() => emitChange({ items: false, albums: true, folders: false }), 0);
+        setTimeout(() => emitChange({ items: false, albums: true, folders: false, duplicates: false }), 0);
       }),
 
     // Without a folder of the library, the system's picker would ask: the mock's picks D:\Export to copy into.
@@ -1821,30 +1868,7 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
       answer(() => {
         stoppedTransfers.add(transfer);
       }),
-    moveToRecycleBin: (selection: Selection) =>
-      answer(() => {
-        let moved = 0;
-        for (const id of selection.items ?? []) {
-          if (items.has(id) && !recycled.has(id)) {
-            recycled.add(id);
-            moved += 1;
-          }
-        }
-        for (const id of selection.files ?? []) {
-          if (files.remove(id)) {
-            moved += 1;
-          }
-        }
-        for (const id of selection.folders ?? []) {
-          const folder = folders.get(id);
-          if (folder && folder.parentPath !== "") {
-            forget(folder);
-            moved += 1;
-          }
-        }
-        changedEverything();
-        return moved;
-      }),
+    moveToRecycleBin: (selection: Selection) => answer(() => recycle(selection)),
     rename: (target, name) =>
       answer(() => {
         if (!validName(name)) {
@@ -1898,7 +1922,7 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
           fail("exists", name);
         }
         const folder = ensureFolder(`${parent.path}\\${name}`)!;
-        setTimeout(() => emitChange({ items: false, albums: false, folders: true }), 0);
+        setTimeout(() => emitChange({ items: false, albums: false, folders: true, duplicates: false }), 0);
         return {
           id: folder.id,
           libraryFolderId: folder.libraryFolderId,
@@ -2098,6 +2122,39 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
 
     search: (query) => answer(() => search(query.filter, query.show, query.limit, query.fileLimit)),
     searchOverview: () => answer(() => searchOverview()),
+    duplicates: () => answer(() => ({ groups: duplicateGroups(), pending: queue.length })),
+    resolveDuplicates: (resolutions) =>
+      answer(() => {
+        for (const resolution of resolutions) {
+          if (resolution.keep.some((key) => resolution.recycle.includes(key))) {
+            fail("invalid", "a duplicate is both to keep and to recycle");
+          }
+        }
+        for (const { keep, recycle: going } of resolutions) {
+          const kept = keep.length === 1 ? keep[0]! : 0;
+          if (kept > 0) {
+            for (const album of ownAlbums.values()) {
+              if (going.some((key) => album.itemIds.includes(key)) && !album.itemIds.includes(kept)) {
+                album.itemIds.push(kept);
+              }
+            }
+          }
+          if (keep.length > 1) {
+            dismissDuplicates(keep);
+          }
+        }
+        const going = resolutions.flatMap((resolution) => resolution.recycle);
+        const recycledNow = recycle({
+          items: going.filter((key) => key > 0),
+          files: going.filter((key) => key < 0).map((key) => -key),
+        });
+        return { groups: resolutions.length, recycled: recycledNow, failed: going.length - recycledNow };
+      }),
+    keepDuplicates: (groups) =>
+      answer(() => {
+        groups.forEach(dismissDuplicates);
+        setTimeout(() => emitChange({ items: false, albums: false, folders: false, duplicates: true }), 0);
+      }),
     hideWindow: () =>
       answer(() => {
         windowHidden = true;

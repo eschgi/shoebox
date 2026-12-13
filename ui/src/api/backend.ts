@@ -6,6 +6,9 @@ import type {
   AlbumSummary,
   CacheInfo,
   CopyReport,
+  DuplicateList,
+  DuplicateOutcome,
+  DuplicateResolution,
   FolderCount,
   FolderNode,
   IndexStatus,
@@ -152,6 +155,13 @@ export interface Backend {
   search(query: SearchQuery): Promise<SearchResults>;
   /** What there is to search, for the search window's suggestions. */
   searchOverview(): Promise<SearchOverview>;
+
+  /** The groups of duplicates, the newest first, and how much is still to compare. */
+  duplicates(): Promise<DuplicateList>;
+  /** Moves what each group is to lose to the Recycle Bin; one kept joins the albums of one's own the others were in. */
+  resolveDuplicates(resolutions: DuplicateResolution[]): Promise<DuplicateOutcome>;
+  /** Keeps every member of each group, by their keys: they are not shown together again. */
+  keepDuplicates(groups: number[][]): Promise<void>;
   /** Hides the window: Shoebox goes on in the notification area. */
   hideWindow(): Promise<void>;
   quit(): Promise<void>;

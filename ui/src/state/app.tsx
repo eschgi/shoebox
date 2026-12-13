@@ -281,6 +281,8 @@ export type Route =
   /** A folder of the library, the first library folder's without one; with these selected and in sight. */
   | { page: "folders"; folder?: number | null; select?: FolderSelect }
   | { page: "receive" }
+  /** The groups of duplicates, to keep or move to the Recycle Bin. */
+  | { page: "duplicates" }
   /** A search's results; the viewer open on an item, when one was chosen in the search window. */
   | { page: "search"; search: SearchState; open?: number | null }
   | { page: "settings" };

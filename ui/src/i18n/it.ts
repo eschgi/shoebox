@@ -77,9 +77,55 @@ export function makeIt(f: Formatter): Dictionary {
     settings: "Impostazioni",
     folder: "Cartella",
 
+    // Duplicates
+    duplicatesPage: "Duplicati",
+    duplicatesSummary: (groupCount, bytes) =>
+      `${pick(groupCount, `${n(groupCount)} gruppo`, `${n(groupCount)} gruppi`, `${n(groupCount)} di gruppi`)} · ${bytes} da liberare`,
+    stillComparing: (count) =>
+      one(count) ? `Confronto in corso: manca ${n(count)} file o foto` : `Confronto in corso: mancano ${n(count)} file e foto`,
+    lookAlike: "Foto e video che si somigliano",
+    similarChoices: { off: "No", strict: "Rigoroso", normal: "Normale", loose: "Ampio" },
+    similarDetail: {
+      off: "Solo i file identici byte per byte.",
+      strict: "I file identici byte per byte, e foto e video rimpiccioliti o salvati di nuovo, come li invia un’app di messaggi.",
+      normal: "Anche le copie ritagliate un po’, schiarite o scurite, o modificate.",
+      loose: "Anche le foto scattate una dopo l’altra alla stessa cosa: guarda ciascuna prima che vada.",
+    },
+    duplicatesNote:
+      "Shoebox confronta solo su questo PC: i byte dei file della stessa dimensione e l’aspetto di foto e video, con un modello di immagini che porta con sé. Nulla lascia il PC.",
+    identical: "Identici byte per byte",
+    alike: "Si somigliano",
+    groupWhat: (count, bytes) => `${n(count)} file · ${bytes}`,
+    keep: "Tieni",
+    toRecycleBin: "Nel Cestino",
+    suggested: "Consigliato",
+    keepOrNot: (name, kept) =>
+      kept ? `Tieni ${name}: fai clic per spostarlo nel Cestino` : `${name} va nel Cestino: fai clic per tenerlo`,
+    keepAll: "Tieni tutti",
+    keepAllDone: "Li hai tenuti tutti: non verranno più mostrati insieme.",
+    recycleSome: (count) => `Sposta ${n(count)} nel Cestino`,
+    resolveAll: "Risolvi tutti…",
+    resolveAllQuestion: (count) =>
+      one(count) ? `Spostare ${n(count)} duplicato nel Cestino?` : `Spostare ${n(count)} duplicati nel Cestino?`,
+    resolveAllDetail: (groupCount) =>
+      `${one(groupCount) ? "Nel gruppo" : `In ciascuno dei ${n(groupCount)} gruppi`} resta ciò che è segnato con Tieni, quello consigliato se non hai scelto; se resta da solo, entra negli album in cui erano gli altri. Ciò che va si può ripristinare dal Cestino.`,
+    resolvedToast: (count, failed) =>
+      failed > 0
+        ? `${n(count)} spostati nel Cestino; ${n(failed)} non è stato possibile spostarli`
+        : `${n(count)} spostati nel Cestino`,
+    pixels: (width, height) => `${n(width)} × ${n(height)}`,
+    inAlbums: (count) => (one(count) ? `In ${n(count)} album` : `In ${n(count)} album`),
+    detailsCount: (count) =>
+      count === 0 ? "Nessun dato proprio" : one(count) ? `${n(count)} dato proprio` : `${n(count)} dati propri`,
+    noDuplicates: "Nessun duplicato",
+    noDuplicatesDetail: "Non ci sono due file identici byte per byte, né foto o video che si somigliano.",
+    noDuplicatesYet: "Nessuno trovato finora. Shoebox continua a confrontare in background.",
+    showMoreGroups: (count) => `Mostra altri ${n(count)}`,
+
     upToDate: "Aggiornata",
     indexing: "Indicizzazione",
     makingThumbnails: "Creazione delle miniature",
+    comparingDuplicates: "Ricerca dei duplicati",
     paused: "In pausa",
     itemsOf: (done, total) => `${n(done)} di ${items(total)}`,
     lookingIn: (path) => `Ricerca in: ${path}`,

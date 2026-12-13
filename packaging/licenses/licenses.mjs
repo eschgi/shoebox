@@ -1,8 +1,8 @@
 // Writes LICENSES.txt, which ships beside Shoebox.exe: Shoebox's own license (the repository's LICENSE), then the
 // open-source components the program holds and their licenses (docs/installation.md). The Rust crates come from cargo-about (about.toml beside this file: the licenses accepted and
 // the target), the npm packages from what the UI's builds hold (ui/dist-packages, which `npm run build` writes) with
-// their versions from package-lock.json and their own license files, and Inter, the UI's font, from the license beside
-// it. A component without a license text, or under a license not accepted, fails the list.
+// their versions from package-lock.json and their own license files, and Inter, the UI's font, and the image model that
+// finds look-alike photos (core/models), from the license beside each. A component without a license text, or under a license not accepted, fails the list.
 //
 //   node packaging/licenses/licenses.mjs --version 0.1.0 --output out/LICENSES.txt
 //
@@ -32,6 +32,13 @@ const assets = [
     license: "OFL-1.1",
     address: "https://github.com/rsms/inter",
     licenseFile: join(root, "ui", "src", "assets", "fonts", "inter-LICENSE.txt"),
+  },
+  {
+    name: "MediaPipe Image Embedder (MobileNet-V3 small)",
+    version: "float32",
+    license: "Apache-2.0",
+    address: "https://ai.google.dev/edge/mediapipe/solutions/vision/image_embedder",
+    licenseFile: join(root, "core", "models", "image-embedder-LICENSE.txt"),
   },
 ];
 
@@ -162,7 +169,7 @@ function render(version, own, rust, npm, files) {
   const heading = (title) => lines.push("", title, "=".repeat(title.length), "");
   lines.push(`Shoebox ${version}: its license, and the open-source components it ships with theirs`);
   lines.push("");
-  lines.push(...wrap("Shoebox is under the MIT License, whose text follows. Shoebox.exe also holds the open-source components listed after it: the Rust crates of the program, the npm packages of its window and the font it writes with. Each license names the components it covers, and its text follows."));
+  lines.push(...wrap("Shoebox is under the MIT License, whose text follows. Shoebox.exe also holds the open-source components listed after it: the Rust crates of the program, the npm packages of its window, the font it writes with and the image model it compares photos with. Each license names the components it covers, and its text follows."));
 
   heading("Shoebox");
   lines.push(own);
@@ -177,7 +184,7 @@ function render(version, own, rust, npm, files) {
     lines.push(rule, `${item.name} ${item.version} (${item.license})`, rule, "", item.text, "");
   }
 
-  heading("Fonts");
+  heading("Font and image model");
   for (const file of files) {
     lines.push(rule, `${file.name} ${file.version} (${file.license}), ${file.address}`, rule, "", file.text, "");
   }

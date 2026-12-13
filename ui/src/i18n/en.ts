@@ -15,6 +15,7 @@ import type {
   NetworkKind,
   ReceiveState,
   ShowFilter,
+  SimilarDuplicates,
   TakenSource,
 } from "../api/types";
 import type { Formatter } from "./format";
@@ -81,10 +82,54 @@ export function makeEn(f: Formatter) {
     settings: "Settings",
     folder: "Folder",
 
+    // Duplicates
+    duplicatesPage: "Duplicates",
+    duplicatesSummary: (groupCount: number, bytes: string) =>
+      `${one(groupCount) ? `${n(groupCount)} group` : `${n(groupCount)} groups`} · ${bytes} to free`,
+    stillComparing: (count: number) =>
+      one(count) ? `Still comparing: ${n(count)} file or photo to go` : `Still comparing: ${n(count)} files and photos to go`,
+    lookAlike: "Photos and videos that look alike",
+    similarChoices: { off: "Off", strict: "Strict", normal: "Normal", loose: "Loose" } satisfies Record<SimilarDuplicates, string>,
+    similarDetail: {
+      off: "Only files that are the same byte for byte.",
+      strict: "Files the same byte for byte, and photos and videos copied smaller or saved again, as a messenger sends them.",
+      normal: "Also copies cropped a little, made lighter or darker, or edited.",
+      loose: "Also photos taken one after the other of the same thing: look at each before it goes.",
+    } satisfies Record<SimilarDuplicates, string>,
+    duplicatesNote:
+      "Shoebox compares on this PC alone: the bytes of files of the same size, and what photos and videos look like, with an image model it holds. Nothing leaves the PC.",
+    identical: "Same byte for byte",
+    alike: "Look alike",
+    groupWhat: (count: number, bytes: string) => `${n(count)} files · ${bytes}`,
+    keep: "Keep",
+    toRecycleBin: "To the Recycle Bin",
+    suggested: "Suggested",
+    keepOrNot: (name: string, kept: boolean) => (kept ? `Keep ${name}: click to move it to the Recycle Bin` : `${name} goes to the Recycle Bin: click to keep it`),
+    keepAll: "Keep all",
+    keepAllDone: "Kept all of them: they won’t be shown together again.",
+    recycleSome: (count: number) => `Move ${n(count)} to the Recycle Bin`,
+    resolveAll: "Resolve all…",
+    resolveAllQuestion: (count: number) =>
+      one(count) ? `Move ${n(count)} duplicate to the Recycle Bin?` : `Move ${n(count)} duplicates to the Recycle Bin?`,
+    resolveAllDetail: (groupCount: number) =>
+      `In ${one(groupCount) ? "the group" : `each of the ${n(groupCount)} groups`}, what is marked Keep stays, the one suggested unless you chose; kept alone, it joins the albums the others were in. What goes can be put back from the Recycle Bin.`,
+    resolvedToast: (count: number, failed: number) =>
+      failed > 0
+        ? `Moved ${n(count)} to the Recycle Bin; ${n(failed)} could not be moved`
+        : `Moved ${n(count)} to the Recycle Bin`,
+    pixels: (width: number, height: number) => `${n(width)} × ${n(height)}`,
+    inAlbums: (count: number) => (one(count) ? `In ${n(count)} album` : `In ${n(count)} albums`),
+    detailsCount: (count: number) => (count === 0 ? "No details of its own" : one(count) ? `${n(count)} detail of its own` : `${n(count)} details of its own`),
+    noDuplicates: "No duplicates",
+    noDuplicatesDetail: "No two files are the same byte for byte, and no photos or videos look alike.",
+    noDuplicatesYet: "None found yet. Shoebox goes on comparing in the background.",
+    showMoreGroups: (count: number) => `Show ${n(count)} more`,
+
     // The library's state
     upToDate: "Up to date",
     indexing: "Indexing",
     makingThumbnails: "Making thumbnails",
+    comparingDuplicates: "Looking for duplicates",
     paused: "Paused",
     itemsOf: (done: number, total: number) => `${n(done)} of ${items(total)}`,
     lookingIn: (path: string) => `Looking in ${path}`,

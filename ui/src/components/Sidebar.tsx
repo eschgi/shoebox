@@ -1,10 +1,11 @@
-// The sidebar: Search (Ctrl K, the search window), Timeline, Albums, Folders, From phone, the recent albums, how far
-// the library is (its files indexed, its thumbnails made) and Settings. Ctrl B collapses it to a rail of icons, each
-// named beside it under the pointer.
+// The sidebar: Search (Ctrl K, the search window), Timeline, Albums, Folders, Duplicates, From phone, the recent
+// albums, how far the library is (its files indexed, its thumbnails made, duplicates looked for) and Settings. Ctrl B
+// collapses it to a rail of icons, each named beside it under the pointer.
 
 import {
   BookImage,
   CircleCheck,
+  Copy,
   FolderTree,
   Images,
   LoaderCircle,
@@ -111,7 +112,9 @@ function useProgress() {
       ? t.paused
       : status.state === "thumbnails"
         ? t.makingThumbnails
-        : t.indexing;
+        : status.state === "duplicates"
+          ? t.comparingDuplicates
+          : t.indexing;
   let note: string | null = null;
   if (paused) {
     note = status.pausedReason === "battery" ? t.pausedOnBattery : t.pausedByUser;
@@ -355,6 +358,12 @@ export function Sidebar({ onSearch }: { onSearch(): void }) {
           active={route.page === "folders"}
           dropOpen
           onClick={() => navigate({ page: "folders" })}
+        />
+        <NavRow
+          icon={<Copy size={18} strokeWidth={2} />}
+          label={t.duplicatesPage}
+          active={route.page === "duplicates"}
+          onClick={() => navigate({ page: "duplicates" })}
         />
         <NavRow
           icon={<Smartphone size={18} strokeWidth={2} />}

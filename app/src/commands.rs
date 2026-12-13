@@ -4,10 +4,10 @@
 use std::path::{Path, PathBuf};
 
 use shoebox_core::{
-    AlbumList, AlbumSummary, CacheInfo, CopyReport, ErrorCode, FolderCount, FolderNode, IndexStatus, ItemDetails,
-    Library, LibraryFolderInfo, MissingCodec, MoveReport, ReceiveState, ReceiveStatus, SavedFrame, SearchOverview,
-    SearchQuery, SearchResults, Selection, Settings, SettingsPatch, SystemInfo, Target, Timeline, TimelineQuery,
-    VideoCacheInfo, VideoInfo, VideoPreparation,
+    AlbumList, AlbumSummary, CacheInfo, CopyReport, DuplicateList, DuplicateOutcome, DuplicateResolution, ErrorCode,
+    FolderCount, FolderNode, IndexStatus, ItemDetails, Library, LibraryFolderInfo, MissingCodec, MoveReport,
+    ReceiveState, ReceiveStatus, SavedFrame, SearchOverview, SearchQuery, SearchResults, Selection, Settings,
+    SettingsPatch, SystemInfo, Target, Timeline, TimelineQuery, VideoCacheInfo, VideoInfo, VideoPreparation,
 };
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
@@ -590,6 +590,27 @@ pub async fn search(state: State<'_, AppState>, query: SearchQuery) -> CommandRe
 #[tauri::command]
 pub async fn search_overview(state: State<'_, AppState>) -> CommandResult<SearchOverview> {
     with_library(&state, |library| library.search_overview()).await
+}
+
+/// The groups of duplicates, and how much is still to compare.
+#[tauri::command]
+pub async fn duplicates(state: State<'_, AppState>) -> CommandResult<DuplicateList> {
+    with_library(&state, |library| library.duplicates()).await
+}
+
+/// Resolves groups of duplicates: what is to go goes to the Recycle Bin, and one kept joins the others' albums.
+#[tauri::command]
+pub async fn resolve_duplicates(
+    state: State<'_, AppState>,
+    resolutions: Vec<DuplicateResolution>,
+) -> CommandResult<DuplicateOutcome> {
+    with_library(&state, move |library| library.resolve_duplicates(&resolutions)).await
+}
+
+/// Keeps every member of each group, by their keys: they are not shown together again.
+#[tauri::command]
+pub async fn keep_duplicates(state: State<'_, AppState>, groups: Vec<Vec<i64>>) -> CommandResult<()> {
+    with_library(&state, move |library| library.keep_duplicates(&groups)).await
 }
 
 /// Hides the window: Shoebox goes on in the notification area.

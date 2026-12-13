@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use rusqlite::{Connection, TransactionBehavior, params};
 
+use crate::duplicates;
 use crate::error::Result;
 use crate::files;
 use crate::folders::{self, LibraryFolder};
@@ -96,7 +97,7 @@ impl Indexer {
         self.quiet.store(quiet, Ordering::Relaxed);
     }
 
-    fn quiet(&self) -> bool {
+    pub(crate) fn quiet(&self) -> bool {
         self.quiet.load(Ordering::Relaxed)
     }
 
@@ -177,7 +178,7 @@ impl Indexer {
         status
     }
 
-    fn keep_going(&self) -> bool {
+    pub(crate) fn keep_going(&self) -> bool {
         !self.stopping() && !self.user_paused.load(Ordering::Relaxed)
     }
 
@@ -246,6 +247,7 @@ impl Changes {
         self.pending.items |= change.items;
         self.pending.albums |= change.albums;
         self.pending.folders |= change.folders;
+        self.pending.duplicates |= change.duplicates;
     }
 
     fn flush(&mut self, inner: &Inner, now: bool) {
@@ -276,6 +278,7 @@ pub(crate) fn run(inner: &Inner) {
     let mut counted = Instant::now();
     let mut missing_checked = Instant::now();
     let mut purged = false;
+    let mut duplicates = duplicates::Work::default();
     inner.refresh_watcher();
     if let Err(error) = refresh_counts(inner, &library) {
         log::warn!("counting the items: {error}");
@@ -286,7 +289,15 @@ pub(crate) fn run(inner: &Inner) {
             quiet = !quiet;
             platform::background_thread(quiet);
         }
-        let step = step(inner, &mut library, &thumbnail_db, workers, &mut changes, &mut counted);
+        let step = step(
+            inner,
+            &mut library,
+            &thumbnail_db,
+            workers,
+            &mut changes,
+            &mut counted,
+            &mut duplicates,
+        );
         match step {
             Ok(Step::Worked) => {
                 changes.flush(inner, false);
@@ -304,6 +315,7 @@ pub(crate) fn run(inner: &Inner) {
                 inner.indexer.wait(Duration::from_secs(10), false);
             }
             Ok(Step::Idle) => {
+                duplicates.rest();
                 let _ = refresh_counts(inner, &library);
                 changes.flush(inner, true);
                 inner.status_changed(|status| {
@@ -346,6 +358,7 @@ fn step(
     workers: usize,
     changes: &mut Changes,
     counted: &mut Instant,
+    duplicates: &mut duplicates::Work,
 ) -> Result<Step> {
     if inner.indexer.user_paused.load(Ordering::Relaxed) {
         return Ok(Step::Paused(PauseReason::User));
@@ -367,6 +380,17 @@ fn step(
         return Ok(Step::Worked);
     }
     if thumbnail_batch(inner, library, workers, changes)? {
+        return Ok(Step::Worked);
+    }
+    // Comparing for duplicates is the processor's and the disk's work too: it waits on battery, as it would paused.
+    if inner.settings().pause_on_battery && platform::on_battery() {
+        return Ok(Step::Idle);
+    }
+    if let Some(changed) = duplicates::step(inner, library, thumbnail_db, workers, duplicates)? {
+        changes.add(LibraryChange {
+            duplicates: changed,
+            ..LibraryChange::default()
+        });
         return Ok(Step::Worked);
     }
     Ok(Step::Idle)
@@ -513,6 +537,7 @@ fn run_jobs(
         items: outcome.items_changed,
         albums: outcome.items_changed || outcome.folders_changed,
         folders: outcome.folders_changed,
+        duplicates: outcome.items_changed,
     });
     if outcome.folders_changed {
         // A library folder that is back is watched again.
@@ -552,7 +577,7 @@ fn scope_for_path(library_folders: &[LibraryFolder], path: &Path) -> Option<Scop
 
 /// Runs `work` on the items with up to `workers` threads, at the system's background priority when `quiet`, as long as
 /// `keep_going` says so. `None` for each item not reached.
-fn parallel<T: Sync, R: Send>(
+pub(crate) fn parallel<T: Sync, R: Send>(
     items: &[T],
     workers: usize,
     quiet: bool,
@@ -715,6 +740,7 @@ fn read_batch(inner: &Inner, library: &mut Connection, workers: usize, changes: 
         items: true,
         albums: true,
         folders: false,
+        duplicates: false,
     });
     Ok(true)
 }
@@ -812,6 +838,7 @@ fn thumbnail_batch(inner: &Inner, library: &mut Connection, workers: usize, chan
             items: true,
             albums: false,
             folders: false,
+            duplicates: false,
         });
     }
     Ok(true)

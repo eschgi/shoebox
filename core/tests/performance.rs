@@ -182,4 +182,24 @@ fn a_library_of_100_000_items_answers_at_once() {
     assert_eq!(found.photos + found.videos, 100);
     timed("what there is to search", || library.search_overview().unwrap());
     timed("the library folders", || library.library_folders().unwrap());
+
+    // A thousand pairs of copies the same byte for byte, and a thousand pairs that look alike.
+    {
+        let connection = rusqlite::Connection::open(test.data().join("library.sqlite")).unwrap();
+        connection
+            .execute(
+                "update item set sha256 = cast((id + 1) / 2 as blob), hashed_stamp = stamp where id <= 2000",
+                [],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "insert into similar_pair (first_id, second_id, distance)
+                 select id, id + 1, 0.01 from item where id > 2000 and id <= 4000 and id % 2 = 1",
+                [],
+            )
+            .unwrap();
+    }
+    let duplicates = timed("the duplicates", || library.duplicates().unwrap());
+    assert_eq!(duplicates.groups.len(), 2000);
 }

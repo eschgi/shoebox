@@ -368,6 +368,8 @@ pub struct Settings {
     pub recent_searches: Vec<String>,
     /// How a click, a press and a drag work on photos, files and folders.
     pub clicks: ClickSettings,
+    /// How alike photos and videos must look to be shown as duplicates; files the same byte for byte always are.
+    pub similar_duplicates: SimilarDuplicates,
 }
 
 /// How clicks, presses and drags work on the tiles of every page: a preset, and every choice behind it. The UI reads
@@ -586,6 +588,7 @@ impl Default for Settings {
             video_muted: false,
             recent_searches: Vec::new(),
             clicks: ClickSettings::default(),
+            similar_duplicates: SimilarDuplicates::default(),
         }
     }
 }
@@ -618,6 +621,7 @@ pub struct SettingsPatch {
     pub video_muted: Option<bool>,
     pub recent_searches: Option<Vec<String>>,
     pub clicks: Option<ClickSettings>,
+    pub similar_duplicates: Option<SimilarDuplicates>,
 }
 
 /// What the indexer is doing.
@@ -628,6 +632,8 @@ pub enum IndexState {
     Scanning,
     Reading,
     Thumbnails,
+    /// Comparing files and photos to find duplicates.
+    Duplicates,
     Paused,
 }
 
@@ -878,6 +884,9 @@ pub struct LibraryChange {
     pub items: bool,
     pub albums: bool,
     pub folders: bool,
+    /// Duplicates were found, or went.
+    #[serde(default)]
+    pub duplicates: bool,
 }
 
 /// What the core tells the app, which passes it on to the UI as the events `index-status`, `library-changed`,
@@ -1181,4 +1190,102 @@ pub struct SearchOverview {
     pub cameras: Vec<CameraCount>,
     /// The most used first.
     pub extensions: Vec<ExtensionCount>,
+}
+
+/// How alike two photos or two videos must look to be shown as duplicates: their distance to the image embedder
+/// (`duplicates::Similarity`), as Immich's *Maximum detection distance*.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum SimilarDuplicates {
+    /// Only files the same byte for byte.
+    Off,
+    /// Copies made smaller or saved again, as a messenger sends them.
+    Strict,
+    /// Copies, and those slightly cropped, turned lighter or darker, or edited.
+    #[default]
+    Normal,
+    /// Also photos taken one after the other of the same thing.
+    Loose,
+}
+
+/// The duplicates found, for the page *Duplicates*.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DuplicateList {
+    /// The newest first.
+    pub groups: Vec<DuplicateGroup>,
+    /// What is still to compare: files to read, photos and videos to look at.
+    pub pending: u32,
+}
+
+/// Files that are duplicates of each other: the same byte for byte, or photos or videos that look alike.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DuplicateGroup {
+    /// Its members' smallest key, which names it while it stays.
+    pub key: i64,
+    /// Whether all its members are the same byte for byte.
+    pub identical: bool,
+    /// The one to keep, as suggested: the most pixels, then the largest file, then the most details, then the one
+    /// found first.
+    pub keep: i64,
+    pub members: Vec<DuplicateMember>,
+}
+
+/// An item or a file of a group of duplicates.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DuplicateMember {
+    /// An item by its id, a file by its id made negative, as the UI's selection holds them.
+    pub key: i64,
+    /// A photo or a video; `None` for another file.
+    pub item_kind: Option<ItemKind>,
+    /// Another file's kind; `None` for an item.
+    pub file_kind: Option<FileKind>,
+    pub name: String,
+    /// The folder it is in, and its whole path.
+    pub folder_id: i64,
+    pub folder: String,
+    pub size_bytes: u64,
+    /// RFC 3339 in UTC.
+    pub modified_at: String,
+    /// When Shoebox first found it, RFC 3339 in UTC.
+    pub added_at: String,
+    /// Changes when the file changes, for its thumbnail.
+    pub stamp: i64,
+    /// An item's, as displayed.
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub duration_ms: Option<u32>,
+    /// An item's format: `JPEG`, `HEIC`, `MP4`.
+    pub format: Option<String>,
+    /// An item's date taken, the wall clock where it was taken.
+    pub taken_local: Option<String>,
+    /// An item's camera, its make and model.
+    pub camera: Option<String>,
+    /// How many facts its own metadata tells: the camera, the exposure, the place, a date taken of its own.
+    pub details: u32,
+    /// How many albums of one's own it is in.
+    pub albums: u32,
+}
+
+/// What to do with a group of duplicates: the members to keep, and those to move to the Recycle Bin. With one kept,
+/// it joins the albums of one's own the others were in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct DuplicateResolution {
+    pub keep: Vec<i64>,
+    pub recycle: Vec<i64>,
+}
+
+/// What resolving duplicates did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct DuplicateOutcome {
+    /// The groups resolved.
+    pub groups: u32,
+    /// The items and files moved to the Recycle Bin.
+    pub recycled: u32,
+    /// Those that could not be moved there.
+    pub failed: u32,
 }

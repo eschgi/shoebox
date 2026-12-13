@@ -3,7 +3,8 @@
 Shoebox is a simple viewer for the photos and videos in its user's own folders, for Windows first and macOS and Linux
 later, in English, German and Italian: a timeline grouped by day where one click selects a whole day, albums, and a
 viewer with each item's details, every folder of the library with all its files on the page *Folders*, a search over
-albums, items and files; and any file a phone on the same network sends, from its browser: photos and videos into the
+albums, items and files, the duplicates among them (the same byte for byte, or photos and videos that look alike to an
+image model it holds); and any file a phone on the same network sends, from its browser: photos and videos into the
 upload folder, the rest into the files folder, both library folders. It reads the files where they are and changes none
 of them unless the user asks. It is a Tauri 2 app: a Rust core (scanning, metadata, SQLite, thumbnails, receiving) under
 a React UI in the system's WebView, installed from a ZIP with a PowerShell script.
@@ -29,7 +30,8 @@ without the system's thumbnails of HEIC, RAW and videos, and unpackaged.
 ## Repository layout
 - `Cargo.toml`: the workspace of `core/` and `app/`.
 - `core/`: `shoebox-core`, the library without a UI: library folders, scanning and watching, metadata and the date
-  taken, the database, thumbnails, and receiving from a phone (`src/receive/`: tus, its guard, finishing). It builds
+  taken, the database, thumbnails, duplicates (`src/duplicates/`, its image model in `models/`), and receiving from a
+  phone (`src/receive/`: tus, its guard, finishing). It builds
   and tests without a WebView.
 - `app/`: the Tauri app: its window, the commands and events the UI uses, the protocols that serve thumbnails and files,
   its icon in the notification area. `app/icons/` holds the icon's two drawings (`icon.svg`, and `icon-small.svg` for 16

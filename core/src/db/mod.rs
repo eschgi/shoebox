@@ -13,6 +13,7 @@ use crate::error::{Error, Result};
 const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library/001_initial.sql"),
     include_str!("library/002_files.sql"),
+    include_str!("library/003_duplicates.sql"),
 ];
 const THUMBNAIL_MIGRATIONS: &[&str] = &[include_str!("thumbnails/001_initial.sql")];
 

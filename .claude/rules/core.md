@@ -72,3 +72,10 @@ paths:
   deletion in Explorer makes one).
 - The search (`src/search.rs`) folds words as names sort (`names::fold`) and runs its items' part in the timeline's own
   query (`TimelineQuery::search`): filters in SQL, words in Rust. It reads no language; the UI turns words into filters.
+- Duplicates (`src/duplicates/`, `docs/architecture.md`, *Duplicates*) are the indexer's last work, after the
+  thumbnails: SHA-256 of the files whose size another shares (`hash.rs`), a vector of each item's grid thumbnail from
+  the image model Shoebox.exe holds (`embedding.rs`: `core/models/image-embedder.tflite` by `include_bytes!`, run by
+  `tract-tflite`, pure Rust, no DLL and nothing downloaded), and each item compared once with those before it
+  (`compare.rs`). Groups are made when asked, from the hashes and `similar_pair` by the setting's distance: a setting
+  never changes what is stored. Another model is a new `MODEL` number, its license added to
+  `packaging/licenses/licenses.mjs`; its thresholds (`distance_for`) are measured again on real photos.

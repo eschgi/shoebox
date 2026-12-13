@@ -117,6 +117,9 @@ export const tauriBackend: Backend = {
 
   search: (query) => invoke("search", { query }),
   searchOverview: () => invoke("search_overview"),
+  duplicates: () => invoke("duplicates"),
+  resolveDuplicates: (resolutions) => invoke("resolve_duplicates", { resolutions }),
+  keepDuplicates: (groups) => invoke("keep_duplicates", { groups }),
   hideWindow: () => invoke("hide_window"),
   quit: () => invoke("quit"),
   startupState: () => invoke("startup_state"),

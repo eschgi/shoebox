@@ -1707,7 +1707,7 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
 
     systemInfo: () =>
       answer<SystemInfo>(() => ({
-        version: "0.1.1",
+        version: "0.1.2",
         platform: "windows",
         uiLanguages: [...WINDOWS_LANGUAGES[language].ui],
         regionLocale: WINDOWS_LANGUAGES[language].region,

@@ -112,13 +112,22 @@ the repository; what was decided is written down here.
   folders*, both on; *Start*. Browsing starts at once while indexing runs. Beside them, a mosaic of horizons drawn in
   the theme's colours: the app has no photos of the user's yet, and ships none.
 - **Folders**: the library folders and every folder in them as a tree on the left (*Folders*), each with how many items
-  and files it holds itself, those on the way to the folder shown open, and *Add a folder* below. A folder's menu (a
-  right-click on its row, the menu key, or its ⋯) offers *Open*, *New folder in it*, *Show in Explorer*, *Copy to…*,
-  *Move to…*, *Rename…*, *Copy path* and *Move to the Recycle Bin*; a library folder's *Open*, *New folder in it*, *Show
-  in Explorer*, *Copy path* and *Remove from the library…*, which asks first. Beside the tree the folder chosen: where
-  it is (*Photos › 2026 › 2026-11 Alps weekend*, each step a way back up) with what it holds (*2 folders, 9 items and 2
-  files*), *New folder*, *Show in Explorer*, the sort and the size; its subfolders as tiles (*Camera Roll · 963 items*,
-  which a click selects and a double-click opens, unless *Clicks and selection* says otherwise), then its photos, videos
+  and files it holds itself, those on the way to the folder shown open, and *Add a folder* below. The line between the
+  tree and the folder shown moves, as in Explorer, so that long names show in full: 9 px wide to the pointer, which
+  becomes ↔ over it, drawn 3 px in the text's grey while pointed at or dragged and in the accent when focused; from 200
+  px to the widest that leaves the folder shown 480 px. A double-click makes the tree just wide enough for its widest
+  name shown, the next one gives it back its default width; Tab reaches it (*Resize the folders*), the arrow keys move
+  it 16 px, Home and End to its ends. This PC remembers the width; a window too small for it narrows the tree for the
+  time being. A folder's menu (a right-click on its row, the menu key, or its ⋯) offers *Open*, *New folder in it*,
+  *Show in Explorer*, *Copy to…*, *Move to…*, *Rename…*, *Copy path* and *Move to the Recycle Bin*; a library folder's
+  *Open*, *New folder in it*, *Show in Explorer*, *Copy path* and *Remove from the library…*, which asks first. Beside
+  the tree the folder chosen: where it is (*Photos › 2026 › 2026-11 Alps weekend*, each step a way back up) with what it
+  holds (*2 folders, 9 items and 2 files*), *New folder*, *Show in Explorer*, the sort and the size; its subfolders as
+  tiles, each as an album's card: its newest photo or video (that of its album from a folder; with none of its own, the
+  newest of the folders below) with a folder's mark in its corner, else the folder's icon, its name, and what it holds
+  with the span of its dates taken (*Camera Roll · 963 items · 2023 – 2026*, or with nothing of its own its folders,
+  *2026 · 10 folders · Feb – Nov 2026*), which a click selects and a double-click opens, unless *Clicks and selection*
+  says otherwise; then its photos, videos
   and other files as the timeline shows a day, all of them. The selection holds subfolders too, with the same bar. *Show
   in Folders*, from the timeline, the viewer, the search or From phone, opens the folder with what it showed selected
   and in view. A folder with nothing in it says *Nothing in this folder*. What is selected, a tile pressed, or a

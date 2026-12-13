@@ -499,7 +499,11 @@ export function makeDe(f: Formatter): Dictionary {
         ].filter((part): part is string => part !== null),
       ) || "Leer",
     itemsAndFiles,
-    folderTileMeta: (itemCount, fileCount) => (itemCount + fileCount === 0 ? "Leer" : itemsAndFiles(itemCount, fileCount)),
+    folderTileMeta: (itemCount, fileCount, folderCount, span) => {
+      const holds =
+        itemCount + fileCount > 0 ? itemsAndFiles(itemCount, fileCount) : folderCount > 0 ? folders(folderCount) : "Leer";
+      return span ? `${holds} · ${span}` : holds;
+    },
     emptyFolder: "Nichts in diesem Ordner",
     noFoldersTitle: "Noch keine Ordner",
     noFoldersText: "Fügen Sie einen Ordner hinzu, und Shoebox zeigt ihn hier mit allem, was darin ist.",
@@ -507,6 +511,7 @@ export function makeDe(f: Formatter): Dictionary {
     deselectFolder: (name) => `${name} abwählen`,
     expandFolder: (name) => `Die Ordner in „${name}“ zeigen`,
     collapseFolder: (name) => `Die Ordner in „${name}“ ausblenden`,
+    resizeFolders: "Breite der Ordner ändern",
     openInFolders: "Unter Ordner öffnen",
     newFolderInIt: "Neuer Ordner darin",
     removeFromLibrary: "Aus der Bibliothek entfernen…",

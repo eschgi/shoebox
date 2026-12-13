@@ -134,6 +134,10 @@ showed it: an evening photo taken in New York stays on its day when the library 
   album under its new name. Items get into it only by being copied or moved into the folder (*Copy to…*, *Move to…*), so
   *Add to album* offers the albums of one's own alone. Settings switches them off as a whole, and each one can be
   hidden.
+- **A folder's cover**: an album from a folder shows its newest item (by the date taken, then the id). The folders of
+  the tree (`folders::tree`, `FolderNode`) carry the same cover and the first and last days of their items, so that a
+  subfolder's tile on the page Folders shows what its album shows; a folder with no item of its own takes those of the
+  folders below it, the newest of them all, and one with none anywhere below has no cover.
 - **Search** finds albums by their name, their folder's path and their months and years as the language shown writes
   them: a substring, whatever its case and accents (*uber* finds *Über*), those matched by name first. The UI searches
   the list `albums` gives, at once over some thousand albums; SQLite's FTS5 is there should the file names of items

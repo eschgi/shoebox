@@ -513,7 +513,11 @@ export function makeIt(f: Formatter): Dictionary {
         ].filter((part): part is string => part !== null),
       ) || "Vuota",
     itemsAndFiles,
-    folderTileMeta: (itemCount, fileCount) => (itemCount + fileCount === 0 ? "Vuota" : itemsAndFiles(itemCount, fileCount)),
+    folderTileMeta: (itemCount, fileCount, folderCount, span) => {
+      const holds =
+        itemCount + fileCount > 0 ? itemsAndFiles(itemCount, fileCount) : folderCount > 0 ? folders(folderCount) : "Vuota";
+      return span ? `${holds} · ${span}` : holds;
+    },
     emptyFolder: "Niente in questa cartella",
     noFoldersTitle: "Ancora nessuna cartella",
     noFoldersText: "Aggiungi una cartella, e Shoebox la mostra qui con tutto ciò che contiene.",
@@ -521,6 +525,7 @@ export function makeIt(f: Formatter): Dictionary {
     deselectFolder: (name) => `Deseleziona ${name}`,
     expandFolder: (name) => `Mostra le cartelle in “${name}”`,
     collapseFolder: (name) => `Nascondi le cartelle in “${name}”`,
+    resizeFolders: "Ridimensiona le cartelle",
     openInFolders: "Apri in Cartelle",
     newFolderInIt: "Nuova cartella al suo interno",
     removeFromLibrary: "Rimuovi dalla raccolta…",

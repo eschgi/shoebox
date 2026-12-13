@@ -78,6 +78,53 @@ fn file_id(library: &Library, name: &str) -> i64 {
 }
 
 #[test]
+fn a_folder_shows_its_newest_item_and_its_days_or_those_of_the_folders_below() {
+    let test = TestLibrary::new();
+    no_watching(&test);
+    let root = test.folder("Photos");
+    photo(&root.join("Garden.jpg"), "2025:05:01 10:00:00");
+    photo(&root.join("2026").join("Alps").join("IMG_1.jpg"), "2026:11:28 16:50:00");
+    photo(&root.join("2026").join("Alps").join("IMG_2.jpg"), "2026:11:29 08:10:00");
+    photo(&root.join("2026").join("Ski").join("IMG_3.jpg"), "2026:02:10 12:00:00");
+    fs::create_dir_all(root.join("Papers")).unwrap();
+    fs::write(root.join("Papers").join("Plan.pdf"), b"%PDF-1.7").unwrap();
+    test.library.start();
+    test.library.add_library_folders(std::slice::from_ref(&root)).unwrap();
+    test.wait_until_idle();
+    let library = &test.library;
+    let folders = library.folders().unwrap();
+    let node = |name: &str| folders.iter().find(|node| node.name == name).unwrap();
+    let shown = |name: &str| {
+        let node = node(name);
+        (node.first_day.clone(), node.last_day.clone(), node.cover_item_id)
+    };
+    let day = |day: &str| Some(day.to_string());
+
+    // Its own items: the library folder's photo, not those of the folders below.
+    assert_eq!(
+        shown("Photos"),
+        (day("2025-05-01"), day("2025-05-01"), Some(id_of(library, "Garden.jpg")))
+    );
+    assert_eq!(
+        shown("Alps"),
+        (day("2026-11-28"), day("2026-11-29"), Some(id_of(library, "IMG_2.jpg")))
+    );
+    assert!(node("Alps").cover_stamp.is_some());
+    // None of its own: those of the folders below, the newest of all of them.
+    assert_eq!(
+        shown("2026"),
+        (day("2026-02-10"), day("2026-11-29"), Some(id_of(library, "IMG_2.jpg")))
+    );
+    // No photo or video anywhere in it.
+    assert_eq!(shown("Papers"), (None, None, None));
+
+    // The same cover as its album from a folder.
+    let albums = library.albums().unwrap();
+    let alps = albums.folders.iter().find(|album| album.name == "Alps").unwrap();
+    assert_eq!(alps.cover_item_id, node("Alps").cover_item_id);
+}
+
+#[test]
 fn every_file_is_found_counted_and_shown_by_its_kind() {
     let test = TestLibrary::new();
     no_watching(&test);

@@ -27,7 +27,7 @@ import {
   type Block,
   type TimelineLayout,
 } from "../layout/justified";
-import { useBackend, useNavigation } from "../state/app";
+import { useBackend, useLibrary, useNavigation } from "../state/app";
 import { groupState, selectedCount, type Selection } from "../state/selection";
 import { useDropTarget } from "../folders/drag";
 import { useFoldersOnTheWay } from "../folders/transfers";
@@ -441,6 +441,19 @@ export function TimelineGrid({
   // On the page Folders: the folder under what is dragged, and those on their way to another drive.
   const dropTarget = useDropTarget();
   const onItsWay = useFoldersOnTheWay();
+  // How many folders each subfolder holds, which its tile tells where it holds nothing else of its own.
+  const { tree } = useLibrary();
+  const foldersIn = useMemo(() => {
+    const counts = new Map<number, number>();
+    if (folders.length > 0) {
+      for (const node of tree) {
+        if (node.parentId !== null) {
+          counts.set(node.parentId, (counts.get(node.parentId) ?? 0) + 1);
+        }
+      }
+    }
+    return counts;
+  }, [tree, folders.length]);
   // A press where there is nothing clears the selection, as in Explorer, when set so; not one on the scroll bar.
   const clearOnNothing = (event: PointerEvent<HTMLDivElement>) => {
     const element = event.currentTarget;
@@ -515,6 +528,7 @@ export function TimelineGrid({
                         : undefined
                     }
                     onItsWay={onItsWay.get(folder.id)}
+                    folderCount={foldersIn.get(folder.id) ?? 0}
                     top={block.top}
                     left={box.left}
                     width={box.width}

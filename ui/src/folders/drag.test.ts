@@ -11,6 +11,10 @@ const node = (id: number, name: string, parentId: number | null): FolderNode => 
   path: name,
   items: 0,
   files: 0,
+  firstDay: null,
+  lastDay: null,
+  coverItemId: null,
+  coverStamp: null,
 });
 
 // Pictures › Trips › Rome, and Pictures › Garden.

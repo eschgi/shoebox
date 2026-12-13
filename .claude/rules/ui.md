@@ -17,7 +17,8 @@ paths:
 - Colours come from the tokens of `src/styles/tokens.css` (`docs/ui.md`, *Themes and accents*); the accent marks only
   the primary action, the selection, the active page and focus.
 - No pop-up the browser draws (`select`, date pickers): the UI's own menus and popovers (`src/components/`). An icon
-  button names itself with `aria-label` and a `title`. A header's named actions (`btn-collapsible`) become icons where
+  button names itself with `aria-label` and a `title`, except in the slideshow, which draws its own labels
+  (`data-tip`): WebView2's tooltip over the full-screen window froze the pointer. A header's named actions (`btn-collapsible`) become icons where
   their names do not fit, as `useCompactActions` in `TimelineView.tsx` measures (`data-compact`); where even then the
   bar is short, the menus Show and Sort (`btn-iconed`) keep their icons alone (`data-compact="more"`): a new action
   needs no width of its own, and a title that shortens itself marks its parts `data-fit`.

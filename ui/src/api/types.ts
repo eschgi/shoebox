@@ -221,6 +221,8 @@ export interface Settings {
   recentSearches: string[];
   /** How a click, a press and a drag work on photos, files and folders. */
   clicks: ClickSettings;
+  /** How alike photos and videos must look to be shown as duplicates; files the same byte for byte always are. */
+  similarDuplicates: SimilarDuplicates;
 }
 
 export type SettingsPatch = Partial<Settings>;
@@ -332,7 +334,7 @@ export interface SavedFrame {
   fileName: string;
 }
 
-export type IndexState = "idle" | "scanning" | "reading" | "thumbnails" | "paused";
+export type IndexState = "idle" | "scanning" | "reading" | "thumbnails" | "duplicates" | "paused";
 export type PauseReason = "user" | "battery";
 
 export interface IndexStatus {
@@ -435,6 +437,8 @@ export interface LibraryChange {
   items: boolean;
   albums: boolean;
   folders: boolean;
+  /** Duplicates were found, or went. */
+  duplicates: boolean;
 }
 
 export type SuggestedFolderKind = "pictures" | "videos" | "oneDrivePictures";
@@ -648,4 +652,69 @@ export interface SearchOverview {
   cameras: CameraCount[];
   /** The most used first. */
   extensions: ExtensionCount[];
+}
+
+/**
+ * How alike two photos or two videos must look to be shown as duplicates: only copies made smaller or saved again
+ * (strict), also those cropped a little or edited (normal), also photos taken one after the other (loose), or none.
+ */
+export type SimilarDuplicates = "off" | "strict" | "normal" | "loose";
+
+/** The duplicates found, for the page Duplicates. */
+export interface DuplicateList {
+  /** The newest first. */
+  groups: DuplicateGroup[];
+  /** What is still to compare: files to read, photos and videos to look at. */
+  pending: number;
+}
+
+/** Files that are duplicates of each other: the same byte for byte, or photos or videos that look alike. */
+export interface DuplicateGroup {
+  /** Its members' smallest key, which names it while it stays. */
+  key: number;
+  /** Whether all its members are the same byte for byte. */
+  identical: boolean;
+  /** The one to keep, as suggested: the most pixels, the largest file, the most details, the one found first. */
+  keep: number;
+  members: DuplicateMember[];
+}
+
+/** An item or a file of a group of duplicates. */
+export interface DuplicateMember {
+  /** An item by its id, a file by its id made negative, as a selection holds them. */
+  key: number;
+  itemKind: ItemKind | null;
+  fileKind: FileKind | null;
+  name: string;
+  folderId: number;
+  /** The folder's whole path. */
+  folder: string;
+  sizeBytes: number;
+  modifiedAt: string;
+  addedAt: string;
+  stamp: number;
+  width: number | null;
+  height: number | null;
+  durationMs: number | null;
+  format: string | null;
+  /** An item's date taken, the wall clock where it was taken. */
+  takenLocal: string | null;
+  camera: string | null;
+  /** How many facts its own metadata tells: the camera, the exposure, the place, a date taken of its own. */
+  details: number;
+  /** How many albums of one's own it is in. */
+  albums: number;
+}
+
+/** What to do with a group: the members to keep, those to move to the Recycle Bin. One kept joins the others' albums. */
+export interface DuplicateResolution {
+  keep: number[];
+  recycle: number[];
+}
+
+/** What resolving duplicates did. */
+export interface DuplicateOutcome {
+  groups: number;
+  recycled: number;
+  failed: number;
 }

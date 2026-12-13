@@ -73,3 +73,6 @@ paths:
 - A day's files follow its items as tiles of one size (`cellFor`), their padding reaching into the margin so that
   previews line up with the photos, each kind under a subtitle where the day holds more than one: the layout
   (`layoutTimeline`) places them, the grid (`TimelineGrid.tsx`, `Cells.tsx`) only draws what it is given.
+- The page Duplicates (`src/pages/DuplicatesPage.tsx`) keeps the user's choices by group (`keptOf`, the one suggested
+  until one chooses, at least one kept) and hands the core the members to keep and to recycle; the core merges the
+  albums. The mock's groups are `src/api/mockDuplicates.ts`, made from the stand-in photos items share.

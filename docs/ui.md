@@ -23,12 +23,13 @@ the repository; what was decided is written down here.
   videos*, *Documents*, *Audio*, *Archives*, *Other*). A file goes by its date modified when the sort is by the date
   taken. Sorted by name or size, items and files share one grid of such tiles, each named. An album and a search show
   photos and videos alone, and *Show* offers only those.
-- **Sidebar**: *Search* (Ctrl K), Timeline (with how many items), Albums, Folders, From phone (with a green dot while
-  Shoebox receives), the recent albums, how far the library is, then Settings and *Collapse* (Ctrl B). While Shoebox
-  indexes, a card says *Indexing* (or *Making thumbnails*, or *Paused*) with a pause button, *Indexed · 1,532 of 2,010
-  files* and *Thumbnails · 1,240 of 1,953*, each with a bar, and the folder being read; up to date, *Up to date · 2,010
-  files in 4 folders · Watching for new files*. *Collapse* narrows the sidebar to a rail of icons, each named beside it
-  under the pointer, the progress a ring whose tooltip says it; the rail is kept for the next start.
+- **Sidebar**: *Search* (Ctrl K), Timeline (with how many items), Albums, Folders, Duplicates, From phone (with a green
+  dot while Shoebox receives), the recent albums, how far the library is, then Settings and *Collapse* (Ctrl B). While
+  Shoebox indexes, a card says *Indexing* (or *Making thumbnails*, *Looking for duplicates*, or *Paused*) with a pause
+  button, *Indexed · 1,532 of 2,010 files* and *Thumbnails · 1,240 of 1,953*, each with a bar, and the folder being
+  read; up to date, *Up to date · 2,010 files in 4 folders · Watching for new files*. *Collapse* narrows the sidebar to
+  a rail of icons, each named beside it under the pointer, the progress a ring whose tooltip says it; the rail is kept
+  for the next start.
 - **The search window**, centered over any page, opened by Ctrl K or *Search*: *Search albums, photos, videos and
   files*, the chips *All · Albums · Photos · Videos · Files* with how many each finds, then the results on the left and,
   on the right, the one chosen: an album's cover, an item's picture, date and facts with *Play* (or *Open*) and *Show in
@@ -170,6 +171,18 @@ the repository; what was decided is written down here.
   (*On its way · 20%*). *Stop* stops it between files: what is done stays, a folder half copied goes again, so that
   *Stopped: the folder is where it was, whole* (or *Stopped: copied 2 of 5 to …*). Shoebox goes on meanwhile; a toast
   shows above the card.
+- **Duplicates** (`architecture.md`, *Duplicates*): the title with *6 groups · 110 MB to free* (what goes as chosen) and
+  *Resolve all…*; one column. At its top, *Photos and videos that look alike* with *Off | Strict | Normal | Loose* (the
+  setting, *Normal* by default), a line on what the choice finds, *Shoebox compares on this PC alone…*, and, while there
+  is more to compare, *Still comparing: 438 files and photos to go*. Then a card for each group, the newest first, 40 at
+  a time and *Show 40 more*: *Same byte for byte* or *Look alike*, *2 files · 22.7 MB*, *Keep all* and *Move 1 to the
+  Recycle Bin* (red); its members side by side, each a picture (its thumbnail, or its kind's icon) marked *Keep* (in the
+  accent, framed) or *To the Recycle Bin* (dimmed, red), the one suggested also *Suggested*; a click turns one into the
+  other, and the last one kept stays kept. Under it, its name with *Open in the default app*, then *File · JPEG · 11.2
+  MB*, the pixels (and a video's length), *Taken*, *Camera*, *Folder* (a click shows it in Folders, selected),
+  *Modified* and *In 2 albums · 7 details of its own*; a fact that differs between the members is stronger. *Resolve
+  all…* asks first (*Move 12 duplicates to the Recycle Bin?*). *Keep all* says *Kept all of them: they won’t be shown
+  together again.* With none, *No duplicates* (or, while comparing, *None found yet*).
 - **From phone**: the title with the state (*Receiving*, *Off*, *Could not start*, the first in green) and, at the
   right, *Receive* and its switch; one column. Off, a card says what it does: *Send from your phone to this PC*, photos,
   videos and any other file over one's own Wi-Fi, *Turn on receiving*, and that only phones on this network can send and
@@ -357,6 +370,9 @@ in every language, though Italian writes its weekdays and months small inside a 
 | *Move to…* | *Verschieben nach…* | *Sposta in…* | moves the selection's files and folders into a folder, as Explorer's *Move to* |
 | *Stop* | *Stoppen* | *Interrompi* | ends a long copy or move between files, keeping what is done |
 | *Move to the Recycle Bin* | *In den Papierkorb verschieben* | *Sposta nel Cestino* | delete: the file can be put back from the Recycle Bin |
+| *Duplicates*, *Same byte for byte*, *Look alike* | *Duplikate*, *Byte für Byte gleich*, *Sehen gleich aus* | *Duplicati*, *Identici byte per byte*, *Si somigliano* | the page of files that are copies of each other, and its two kinds of group |
+| *Keep*, *Keep all*, *Suggested*, *Resolve all…* | *Behalten*, *Alle behalten*, *Vorgeschlagen*, *Alle auflösen…* | *Tieni*, *Tieni tutti*, *Consigliato*, *Risolvi tutti…* | what stays of a group of duplicates; the rest goes to the Recycle Bin |
+| *Off*, *Strict*, *Normal*, *Loose* | *Aus*, *Streng*, *Normal*, *Großzügig* | *No*, *Rigoroso*, *Normale*, *Ampio* | how alike photos and videos must look to be duplicates |
 | *Show in Explorer* | *Im Explorer anzeigen* | *Mostra in Esplora file* | opens the folder with the file selected (*Show in Finder* on a Mac) |
 | *Open in the default app* | *In der Standard-App öffnen* | *Apri nell’app predefinita* | opens the file in the program Windows opens it with |
 | *Indexing*, *Up to date* | *Indizierung*, *Aktuell* | *Indicizzazione*, *Aggiornata* | the library's state |

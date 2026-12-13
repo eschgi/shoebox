@@ -16,6 +16,7 @@ pub mod platform;
 mod albums;
 mod bmff;
 mod db;
+mod duplicates;
 mod files;
 mod folders;
 mod frame;
@@ -131,7 +132,13 @@ impl Inner {
     }
 
     fn changed(&self, items: bool, albums: bool, folders: bool) {
-        self.emit(LibraryEvent::Changed(LibraryChange { items, albums, folders }));
+        self.emit(LibraryEvent::Changed(LibraryChange {
+            items,
+            albums,
+            folders,
+            // Items and files that went or moved may leave a group of duplicates.
+            duplicates: items,
+        }));
     }
 
     /// Files went from where they were, by Shoebox or in Explorer: the status of receiving looks again at what a phone
@@ -797,6 +804,14 @@ impl Library {
         }
         if settings.folder_albums != before.folder_albums {
             self.inner.changed(false, true, false);
+        }
+        if settings.similar_duplicates != before.similar_duplicates {
+            // Turned on, the photos are looked at; any change shows other groups.
+            self.inner.indexer.wake();
+            self.inner.emit(LibraryEvent::Changed(LibraryChange {
+                duplicates: true,
+                ..LibraryChange::default()
+            }));
         }
         Ok(settings)
     }
@@ -1948,6 +1963,85 @@ impl Library {
     /// Files a phone sent may have been moved away, renamed or deleted: the page *From phone* leaves them out.
     fn files_changed(&self) {
         self.inner.received_may_be_gone();
+    }
+
+    /// The groups of duplicates, the newest first, and how much is still to compare (`docs/architecture.md`,
+    /// *Duplicates*): files the same byte for byte, and photos and videos that look alike as the setting
+    /// `similar_duplicates` says.
+    pub fn duplicates(&self) -> Result<DuplicateList> {
+        let similar = duplicates::distance_for(self.inner.settings().similar_duplicates);
+        let connection = self.inner.library.get()?;
+        let mut list = duplicates::list(&connection, similar)?;
+        list.pending = duplicates::pending(&connection, similar.is_some())?;
+        Ok(list)
+    }
+
+    /// Resolves groups of duplicates as Immich does: the members to recycle go to the Recycle Bin, and where one is
+    /// kept, it joins every album of one's own the others were in; several kept are not shown together again. A
+    /// member both to keep and to recycle is refused.
+    pub fn resolve_duplicates(&self, resolutions: &[DuplicateResolution]) -> Result<DuplicateOutcome> {
+        for resolution in resolutions {
+            if resolution.keep.iter().any(|key| resolution.recycle.contains(key)) {
+                return Err(Error::Invalid("a duplicate is both to keep and to recycle".into()));
+            }
+        }
+        let mut albums_changed = false;
+        {
+            let mut connection = self.inner.library.get()?;
+            for resolution in resolutions {
+                if let [kept] = resolution.keep[..]
+                    && kept > 0
+                {
+                    let others: Vec<i64> = resolution.recycle.iter().copied().filter(|key| *key > 0).collect();
+                    for album in duplicates::own_albums_of(&connection, &others)? {
+                        albums::add(&mut connection, album, &[kept])?;
+                        albums_changed = true;
+                    }
+                }
+            }
+            let kept: Vec<Vec<i64>> = resolutions
+                .iter()
+                .filter(|resolution| resolution.keep.len() > 1)
+                .map(|resolution| resolution.keep.clone())
+                .collect();
+            duplicates::dismiss(&connection, &kept)?;
+        }
+        let keys: Vec<i64> = resolutions
+            .iter()
+            .flat_map(|resolution| resolution.recycle.iter().copied())
+            .collect();
+        let selection = Selection {
+            items: keys.iter().copied().filter(|key| *key > 0).collect(),
+            files: keys.iter().copied().filter(|key| *key < 0).map(|key| -key).collect(),
+            folders: Vec::new(),
+        };
+        let recycled = if keys.is_empty() {
+            self.inner.emit(LibraryEvent::Changed(LibraryChange {
+                items: albums_changed,
+                albums: albums_changed,
+                folders: false,
+                duplicates: true,
+            }));
+            0
+        } else {
+            self.recycle(&selection)?
+        };
+        let total = u32::try_from(keys.len()).unwrap_or(u32::MAX);
+        Ok(DuplicateOutcome {
+            groups: u32::try_from(resolutions.len()).unwrap_or(u32::MAX),
+            recycled,
+            failed: total.saturating_sub(recycled),
+        })
+    }
+
+    /// Keeps every member of each group, as *Keep all* does: they are not shown together again.
+    pub fn keep_duplicates(&self, groups: &[Vec<i64>]) -> Result<()> {
+        duplicates::dismiss(&*self.inner.library.get()?, groups)?;
+        self.inner.emit(LibraryEvent::Changed(LibraryChange {
+            duplicates: true,
+            ..LibraryChange::default()
+        }));
+        Ok(())
     }
 
     /// Searches the albums, the items and the files (`search.rs`). It counts every photo and video found, and lists

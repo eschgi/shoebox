@@ -112,10 +112,10 @@ cargo install cargo-about --locked --features cli
 ```
 
 `package.ps1` builds the program (`npx tauri build --no-bundle` in `app/`, which builds the UI first), lists the
-licenses (`packaging/licenses/licenses.mjs`: Shoebox's own `LICENSE`, the Rust crates through cargo-about, offline
-once `cargo fetch` has every crate of the lockfile, with the licenses `about.toml` accepts, the UI's npm packages from
-`package-lock.json`, and Inter), checks that the scripts and their words have the encodings and line ends Windows
-PowerShell 5.1 needs, and zips the lot. `-SkipBuild` takes a program already built.
+licenses (`packaging/licenses/licenses.mjs`: Shoebox's own `LICENSE`, the Rust crates through cargo-about, offline once
+`cargo fetch` has every crate of the lockfile, with the licenses `about.toml` accepts, the UI's npm packages from
+`package-lock.json`, Inter and the image model of `core/models`), checks that the scripts and their words have the
+encodings and line ends Windows PowerShell 5.1 needs, and zips the lot. `-SkipBuild` takes a program already built.
 
 ## Rules for the scripts
 

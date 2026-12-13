@@ -23,6 +23,7 @@ This page records the decisions and how the code carries them out. The screens a
 | Thumbnails | `image`, with `jpeg-decoder`'s reduced-scale decoding; the Windows Shell for the rest | Common formats decoded in Rust; HEIC, RAW and videos by the codecs Windows has, so none are shipped. |
 | Watching | `notify` | New, changed and deleted files show up by themselves. |
 | Deleting | `trash` | Delete means the Recycle Bin, never gone. |
+| Duplicates | `sha2`; MediaPipe's image embedder (MobileNet-V3 small, 4 MB) run by `tract` | Files the same byte for byte by their SHA-256, photos and videos that look alike by an image model in Shoebox.exe, on the CPU in pure Rust: no runtime, no DLL, no download (*Duplicates*). |
 | Receiving | `hyper` on `tokio`; tus of Shoebox's own, after [tus-rs](https://github.com/sagikazarmark/tus-rs); Uppy on the phone | A phone sends from its browser, nothing to install, in pieces it resumes after a lost connection; the server is Shoebox's own code, so that every rule is ours. |
 | Languages | Typed dictionaries and the WebView's `Intl` | English, German and Italian without a library: TypeScript holds the three to the same keys, and `Intl` writes dates, numbers and plurals as each language and region does. |
 | Install | A ZIP with `Shoebox.exe` and `install.ps1` | No admin rights and no installer framework; an update is the new ZIP's `install.ps1`. |
@@ -42,9 +43,11 @@ This page records the decisions and how the code carries them out. The screens a
 
 ```
 Cargo.toml        the workspace
-core/             shoebox-core: library folders, scanning, metadata and the date taken, the database, thumbnails; no UI
+core/             shoebox-core: library folders, scanning, metadata and the date taken, the database, thumbnails,
+                  duplicates (and their image model, core/models); no UI
 app/              the Tauri app: its window, the commands and events the UI uses, the protocols serving thumbnails and files
-ui/               the React UI: timeline, viewer, albums, Folders, search, From phone, settings; and the phone's page
+ui/               the React UI: timeline, viewer, albums, Folders, search, Duplicates, From phone, settings; and the
+                  phone's page
 packaging/        install.ps1, uninstall.ps1 and package.ps1, which puts the release ZIP together
 docs/
 ```
@@ -151,19 +154,22 @@ showed it: an evening photo taken in New York stays on its day when the library 
 | --- | --- |
 | `library_folder` | `id`, `path`, `added_at`, `watching`, `missing` (a disconnected drive) |
 | `folder` | `id`, `library_folder_id`, `parent_id`, `relative_path`, `name`, `hidden_as_album`: every folder the scan found in a library folder, the library folder itself included |
-| `item` | `id`, `library_folder_id`, `folder_id`, `relative_path`, `file_name`, `name_key` (the name as it sorts), `kind`, `format`, `mime_type`, `size_bytes`, `modified_at`, `added_at`, `offline` (OneDrive's online-only), `stamp` (changes with the file), `read_state`, `pending_read`, `read_error`, `width`, `height`, `aspect_milli`, `orientation`, `duration_ms`, `taken_local`, `taken_local_ms`, `taken_offset_minutes`, `taken_utc`, `taken_day`, `taken_source`, `camera_make`, `camera_model`, `lens`, `f_number`, `exposure_time`, `iso`, `focal_length_mm`, `latitude`, `longitude`, `altitude_m`, `thumbnail_state` |
-| `file` | `id`, `library_folder_id`, `folder_id`, `relative_path`, `file_name`, `name_key`, `kind` (`FileKind` as JSON names it), `size_bytes`, `modified_at`, `added_at`, `offline`, `stamp`: every other file the scan found, which is no photo or video |
+| `item` | `id`, `library_folder_id`, `folder_id`, `relative_path`, `file_name`, `name_key` (the name as it sorts), `kind`, `format`, `mime_type`, `size_bytes`, `modified_at`, `added_at`, `offline` (OneDrive's online-only), `stamp` (changes with the file), `read_state`, `pending_read`, `read_error`, `width`, `height`, `aspect_milli`, `orientation`, `duration_ms`, `taken_local`, `taken_local_ms`, `taken_offset_minutes`, `taken_utc`, `taken_day`, `taken_source`, `camera_make`, `camera_model`, `lens`, `f_number`, `exposure_time`, `iso`, `focal_length_mm`, `latitude`, `longitude`, `altitude_m`, `thumbnail_state`, `sha256` and `hashed_stamp` (the file's hash, when its size is shared, and its stamp then) |
+| `file` | `id`, `library_folder_id`, `folder_id`, `relative_path`, `file_name`, `name_key`, `kind` (`FileKind` as JSON names it), `size_bytes`, `modified_at`, `added_at`, `offline`, `stamp`, `sha256`, `hashed_stamp`: every other file the scan found, which is no photo or video |
 | `album`, `album_item` | an album's `id`, `name`, `cover_item_id`, `created_at`, `changed_at`; its items with `added_at` |
 | `setting` | `key`, `value` (JSON) |
+| `item_embedding` | `item_id`, `stamp`, `model`, `vector` (1,024 bytes), `compared`: what an item looks like to the image model, and whether it was compared with those before it |
+| `similar_pair` | `first_id`, `second_id`, `distance`: two items that look alike, up to the loosest setting's distance |
+| `duplicate_dismissed` | `first_key`, `second_key`: two members kept both of (*Keep all*), by their keys, items' ids and files' ids made negative |
 
 `taken_local_ms` is the wall clock where the item was taken, in milliseconds as if it were UTC: one index orders the
 timeline and groups it into days without a zone. Indices serve it, each other sort (`modified_at`, `added_at`,
 `name_key`, `size_bytes`), an album from a folder (`folder_id`), the indexer's two queues (what waits to be read, what
 waits for its thumbnail) and the scan (`library_folder_id` and `relative_path`, unique); `file` has its own for a folder
-and for each sort. `002_files.sql` adds it to a library made before, and asks for the files folder to join the
-library once (`addFilesFolder`). The schema is SQL files applied
-in order at start and counted by `PRAGMA user_version`. At 100,000 items the timeline takes some 70 ms in a debug
-build, and every sort under 90 ms (`core/tests/performance.rs`).
+and for each sort. `002_files.sql` adds it to a library made before, and asks for the files folder to join the library
+once (`addFilesFolder`); `003_duplicates.sql` adds the hashes and the three tables of duplicates. The schema is SQL
+files applied in order at start and counted by `PRAGMA user_version`. At 100,000 items the timeline takes some 70 ms in
+a debug build, and every sort under 90 ms (`core/tests/performance.rs`).
 
 ## Thumbnails
 
@@ -197,22 +203,21 @@ build, and every sort under 90 ms (`core/tests/performance.rs`).
   the page *Folders* and *Copy to…*), `copy_to` and `move_to` (a selection of items, files and folders, and a folder or
   none, which asks with the system's picker, and a `transfer` id the UI follows), `copy_dropped` and `move_dropped`
   (what was last dropped onto the window from Explorer, into a folder by its id: the paths are the window's, never the
-  WebView's), `drag_out` (a selection dragged out of the window into Explorer, below),
-  `stop_transfer`, `move_to_recycle_bin`, `rename`, `create_folder`, `reveal_in_explorer`,
-  `reveal_file`, `reveal_folder`, `open_in_default_app`, `open_file`, `library_folders`, `pick_folder`,
-  `add_library_folders`, `remove_library_folder`, `rescan_library_folder`, `count_folder`, `index_status`,
-  `pause_indexing`, `settings`, `set_settings`, `thumbnail_cache`, `clear_thumbnails`, `open_data_folder`,
-  `open_licenses`, `search`, `search_overview` and `system_info`; for videos `video_info`, `prepare_video`,
+  WebView's), `drag_out` (a selection dragged out of the window into Explorer, below), `stop_transfer`,
+  `move_to_recycle_bin`, `rename`, `create_folder`, `reveal_in_explorer`, `reveal_file`, `reveal_folder`,
+  `open_in_default_app`, `open_file`, `library_folders`, `pick_folder`, `add_library_folders`, `remove_library_folder`,
+  `rescan_library_folder`, `count_folder`, `index_status`, `pause_indexing`, `settings`, `set_settings`,
+  `thumbnail_cache`, `clear_thumbnails`, `open_data_folder`, `open_licenses`, `search`, `search_overview`, `duplicates`,
+  `resolve_duplicates`, `keep_duplicates` (*Duplicates*) and `system_info`; for videos `video_info`, `prepare_video`,
   `cancel_video_preparation`, `video_cache`, `clear_video_cache`, `save_video_frame` (its JPEG as the request's raw
   body, the item and the moment in its headers) and `open_codec_page`. Album search runs in the UI over `albums`.
 - **Events** the core sends and the app passes on: `index-status`, the indexing's progress, a few times a second at
-  most; `library-changed`, which says whether items, albums or library folders changed, so that the UI fetches them
-  again and keeps its place; `video-progress`, a video being converted for the WebView, at most once a percent;
-  `transfer-progress`, how far a copy or a move the UI follows is, by its id, at most every 120 ms and at its end. The
-  window's own drop of files from Explorer (`WindowEvent::DragDrop`) keeps their paths for `copy_dropped` or
-  `move_dropped`, and reaches the UI as `explorer-drag` (`enter`, `over`, `drop`, `leave`) with where the pointer is
-  and the keys held, which the app reads from Windows (`GetAsyncKeyState`): while Explorer drags, the WebView is told
-  none.
+  most; `library-changed`, which says whether items, albums, library folders or duplicates changed, so that the UI
+  fetches them again and keeps its place; `video-progress`, a video being converted for the WebView, at most once a
+  percent; `transfer-progress`, how far a copy or a move the UI follows is, by its id, at most every 120 ms and at its
+  end. The window's own drop of files from Explorer (`WindowEvent::DragDrop`) keeps their paths for `copy_dropped` or
+  `move_dropped`, and reaches the UI as `explorer-drag` (`enter`, `over`, `drop`, `leave`) with where the pointer is and
+  the keys held, which the app reads from Windows (`GetAsyncKeyState`): while Explorer drags, the WebView is told none.
 - **Dragging out into Explorer.** A drag in the UI is the pointer's; once the pointer leaves the window with the button
   still down, the UI calls `drag_out` with the selection and whether Explorer is to move it, decided then from the
   settings and the key held. The app finds the paths (`Library::paths_of`, never a library folder itself) and, on the
@@ -427,6 +432,54 @@ name and its folders. Its tile shows its first page as the Shell makes it (`thum
 kind. What a phone sends that is no photo or video lands in the files folder, `Downloads\From phone`, a library folder
 of its own: the page *From phone* shows a delivery's files there with *Show in Folders*.
 
+## Duplicates
+
+The page *Duplicates* shows, after Immich's (its *duplicate detection* job and *Review duplicates* page), the groups of
+files that are the same byte for byte, any file of the library, and of photos and videos that look alike, with one of
+each group suggested to keep and the others to move to the Recycle Bin (`core/src/duplicates/`). All of it runs on the
+PC: nothing to install, nothing downloaded, nothing sent.
+
+- **The same byte for byte.** Only files whose size another file of the library shares can be the same, so only those
+  are read, items and other files alike, through SHA-256 (`hash.rs`, a few threads at a time: the disk sets the pace).
+  The hash is kept with the file's stamp, and a file that changes is read again. A file kept online only is left out,
+  as reading it would download it.
+- **Look alike.** Immich asks CLIP (ViT-B-32 by default, run by ONNX Runtime in a Python container of its own) for each
+  photo's vector and calls two photos duplicates when their cosine distance is at most 0.01. Shoebox does the same
+  with a model it can hold: Google's MediaPipe Image Embedder (MobileNet-V3 small, 4 MB, Apache 2.0, `core/models/`),
+  in Shoebox.exe (`include_bytes!`) and run on the CPU by `tract`, which is pure Rust, so the program has no DLL to
+  ship and no runtime to install. Its input is the item's grid thumbnail, which the indexer has made already: a photo
+  as Windows or `image` decoded it, a video's frame as the Shell drew it; so HEIC, RAW and videos are compared where
+  the system makes their thumbnails (Windows), and only byte for byte elsewhere. A vector is 1,024 numbers, kept as
+  bytes (`embedding.rs`, scaled so that the largest is 127), which changes cosines by less than 0.001; it takes some
+  5 ms to make.
+- **Comparing.** Each item is compared once, with every item compared before it (`compare.rs`, in parallel, the dot
+  product with AVX2 where the processor has it): its 64 nearest within the loosest setting's distance are kept in
+  `similar_pair`. A photo is compared with photos, a video with videos whose length is within 2 % or a second. At
+  100,000 items, one item takes some 20 ms. The vectors stay in memory while there is something to compare (some 100 MB
+  at 100,000 items) and are dropped once the indexer is idle. A new model is a new `MODEL` number, and what the old one
+  found is made again.
+- **The setting** (*Photos and videos that look alike*: *Off*, *Strict*, *Normal*, *Loose*) is a distance, measured
+  on Shoebox's own thumbnails: a copy a messenger sent is some 0.003 from its original, one made half the size and
+  saved at JPEG quality 50 0.02, one cropped by 2 % on each side 0.03 to 0.12, two different photos 0.4 and more.
+  *Strict* is 0.025, *Normal* (the default) 0.06, *Loose* 0.12, which takes photos taken one after the other of the
+  same thing too. Changing it changes no stored pair: the groups are made when the page asks.
+- **Groups** (`Library::duplicates`): the files of one hash and the items closer than the setting, joined where they
+  meet (union-find), less the pairs kept both of; the newest first, with how much is still to compare. 1,000 groups
+  of each kind take some 200 ms in a debug build (`core/tests/performance.rs`).
+- **The one suggested** is the one with the most pixels, then the largest file (Immich's first rule), then the most
+  details of its own (Immich's second: the camera, the exposure, the place), then the one found first, the original
+  rather than its copy. The most pixels come first because a copy a messenger made smaller can be larger on the disk.
+- **Resolving** (`resolve_duplicates`): what is not kept goes to the Recycle Bin, as any deletion; when one alone is
+  kept, it joins the albums of one's own those that went were in, as Immich merges them. When more than one is kept,
+  they are kept both of. *Keep all* (`keep_duplicates`) keeps every two of a group both of: they are not shown together
+  again.
+- **When.** The indexer does it after the thumbnails, at the background's pace, in batches between which it stops for
+  anything else, and on battery not at all where *Pause on battery* is on. The sidebar says *Looking for duplicates*.
+
+What else was weighed: **CLIP through ONNX Runtime**, as Immich, finds more kinds of likeness, but ships a DLL of some
+10 MB and a model of 90 to 350 MB; **a perceptual hash** (dHash, pHash) needs no model, but misses copies cropped or
+edited, which the model finds; **ONNX Runtime with the small model** would have needed the DLL all the same.
+
 ## Search
 
 The search window (Ctrl K, or *Search* in the sidebar) and its page of results look through the albums, the items and
@@ -493,8 +546,8 @@ Shoebox speaks English, German and Italian.
   `--background` neither, until a second start makes them), uninstalls it with PowerShell 7 and keeps the ZIP as the
   run's artifact.
 - **Licenses.** `LICENSES.txt` lists what the program ships: the Rust crates through `cargo-about`, the UI's npm
-  packages from `package-lock.json`, and Inter (`packaging/licenses/`). A component under a license not accepted there
-  fails the ZIP.
+  packages from `package-lock.json`, Inter and the image model (`packaging/licenses/`). A component under a license not
+  accepted there fails the ZIP.
 - **One version** for the app, in the workspace's `Cargo.toml`: `app/tauri.conf.json` has none, so Tauri takes it from
   there, and `package.ps1` and `licenses.mjs` read it there. A release is a tag `v<version>` with its ZIP attached.
   `ui/package.json` keeps a copy that is never shipped: change it with the rest.

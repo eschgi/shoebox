@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Captures the key screens on the mock backend for review (the timeline and its menu Show, Shoebox's menu on a
 // right-click, a day selected, the timeline by month, the viewer, a slideshow, Albums, Folders with a folder dragged
-// onto another and a long move, the search window and its page of results, From phone, Settings and the first start),
-// in English and the timeline, Folders and From phone in German and Italian, where longer words find a button too
-// narrow; and the phone's page, from its build (npm run build), with Shoebox's answers stood in for:
+// onto another and a long move, the search window and its page of results, Duplicates, From phone, Settings and the
+// first start), in English and the timeline, Folders, Duplicates and From phone in German and Italian, where longer
+// words find a button too narrow; and the phone's page, from its build (npm run build), with Shoebox's answers stood in for:
 //
 //     node scripts/screenshots.mjs <folder>
 //
@@ -258,6 +258,10 @@ async function main() {
 
     await page.goto(`${base}?tick=0&receive=on`);
     await page.locator(".nav-row").nth(3).click();
+    await page.waitForSelector(".duplicate-preview img");
+    await capture(page, "duplicates");
+
+    await page.locator(".nav-row").nth(4).click();
     await page.waitForSelector(".delivery-thumb img");
     await capture(page, "from-phone");
 
@@ -277,6 +281,9 @@ async function main() {
       await page.waitForSelector("#timeline .cell");
       await capture(page, `folders-${language}`);
       await page.locator(".nav-row").nth(3).click();
+      await page.waitForSelector(".duplicate-preview img");
+      await capture(page, `duplicates-${language}`);
+      await page.locator(".nav-row").nth(4).click();
       await page.waitForSelector(".delivery-thumb img");
       await capture(page, `from-phone-${language}`);
     }

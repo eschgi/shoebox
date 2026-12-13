@@ -23,3 +23,4 @@ packaging/*.txt text eol=crlf
 *.icns binary
 *.woff2 binary
 *.sqlite binary
+*.tflite binary

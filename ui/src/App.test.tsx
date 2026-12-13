@@ -456,6 +456,77 @@ describe("settings", () => {
   });
 });
 
+/** The cards of the page Duplicates, one for each group. */
+function groupCards() {
+  return document.querySelectorAll<HTMLElement>(".duplicate-group");
+}
+
+describe("duplicates", () => {
+  it("shows the groups, the one suggested kept, and finds more look-alikes when set looser", async () => {
+    const user = userEvent.setup();
+    const mock = start();
+    await user.click(await screen.findByRole("button", { name: "Duplicates" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Duplicates" })).toBeInTheDocument();
+    await waitFor(() => expect(groupCards().length).toBe(6));
+    expect(screen.getByText(/^6 groups · .+ to free$/)).toBeInTheDocument();
+    expect(screen.getAllByText("Same byte for byte")).toHaveLength(2);
+    expect(screen.getAllByText("Look alike")).toHaveLength(4);
+    // In each group one is kept, the one suggested.
+    for (const card of groupCards()) {
+      const kept = within(card).getAllByRole("button", { pressed: true, name: /^Keep / });
+      expect(kept).toHaveLength(1);
+      expect(within(kept[0]!).getByText("Suggested")).toBeInTheDocument();
+    }
+
+    await user.click(screen.getByRole("button", { name: "Strict" }));
+    expect(screen.getByText(/as a messenger sends them/)).toBeInTheDocument();
+    await waitFor(() => expect(groupCards().length).toBe(4));
+    expect((await mock.settings()).similarDuplicates).toBe("strict");
+    await user.click(screen.getByRole("button", { name: "Off" }));
+    await waitFor(() => expect(groupCards().length).toBe(2));
+  });
+
+  it("keeps all of a group, moves the others of one to the Recycle Bin, and resolves the rest after asking", async () => {
+    const user = userEvent.setup();
+    const mock = start();
+    await user.click(await screen.findByRole("button", { name: "Duplicates" }));
+    await waitFor(() => expect(groupCards().length).toBe(6));
+
+    await user.click(within(groupCards()[0]!).getByRole("button", { name: "Keep all" }));
+    expect(await screen.findByText("Kept all of them: they won’t be shown together again.")).toBeInTheDocument();
+    await waitFor(() => expect(groupCards().length).toBe(5));
+
+    // A click turns a tile from one to the other; the last one kept stays kept.
+    const card = groupCards()[0]!;
+    const going = within(card).getAllByRole("button", { pressed: false, name: / goes to the Recycle Bin/ });
+    const kept = within(card).getByRole("button", { pressed: true, name: /^Keep / });
+    await user.click(kept);
+    expect(kept).toHaveAttribute("aria-pressed", "true");
+    await user.click(going[0]!);
+    expect(going[0]).toHaveAttribute("aria-pressed", "true");
+    await user.click(going[0]!);
+    expect(going[0]).toHaveAttribute("aria-pressed", "false");
+    const move = within(card).getByRole("button", { name: /^Move \d+ to the Recycle Bin$/ });
+    const label = going[0]!.getAttribute("aria-label")!;
+    await user.click(move);
+    expect(await screen.findByText(/^Moved \d+ to the Recycle Bin$/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("button", { name: label })).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Resolve all…" }));
+    const dialog = screen.getByRole("dialog", { name: /^Move \d+ duplicates to the Recycle Bin\?$/ });
+    const count = /\d+/.exec(within(dialog).getByRole("heading").textContent!)![0];
+    const recycled = (await mock.duplicates()).groups.flatMap((group) =>
+      group.members.filter((member) => member.key !== group.keep).map((member) => member.key),
+    );
+    expect(recycled).toHaveLength(Number(count));
+    await user.click(within(dialog).getByRole("button", { name: "Move to the Recycle Bin" }));
+    expect(await screen.findByText(`Moved ${count} to the Recycle Bin`)).toBeInTheDocument();
+    // All but the one suggested of each group went; the mock's next look-alikes may show.
+    const left = new Set((await mock.duplicates()).groups.flatMap((group) => group.members.map((member) => member.key)));
+    expect(recycled.filter((key) => left.has(key))).toEqual([]);
+  });
+});
+
 describe("from phone", () => {
   it("asks to turn receiving on, then shows the code, what a phone sends and the week's deliveries", async () => {
     const user = userEvent.setup();

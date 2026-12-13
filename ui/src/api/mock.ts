@@ -1174,6 +1174,19 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
       const id = folderIdOf(file);
       filesByFolder.set(id, (filesByFolder.get(id) ?? 0) + 1);
     }
+    // What a tile shows: its own items, or with none of its own, those of the folders below, as the core tells.
+    const shown = shownItems();
+    const covered = (folder: MockFolder) => {
+      const own = shown.filter((item) => item.folderId === folder.id);
+      const members =
+        own.length > 0 ? own : shown.filter((item) => isWithin(folderWithId(item.folderId).path, folder.path));
+      const cover = newest(members);
+      return {
+        ...dayRange(members),
+        coverItemId: cover?.id ?? null,
+        coverStamp: cover?.stamp ?? null,
+      };
+    };
     return library.folders
       .filter((folder) => present.has(libraryPathOf.get(folder.libraryFolderId) ?? ""))
       .map((folder) => ({
@@ -1184,6 +1197,7 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
         path: folder.path,
         items: shownByFolder.get(folder.id) ?? 0,
         files: filesByFolder.get(folder.id) ?? 0,
+        ...covered(folder),
       }))
       .sort(
         (a, b) =>
@@ -1893,6 +1907,10 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
           path: folder.path,
           items: 0,
           files: 0,
+          firstDay: null,
+          lastDay: null,
+          coverItemId: null,
+          coverStamp: null,
         };
       }),
     folders: () => answer(() => folderNodes()),

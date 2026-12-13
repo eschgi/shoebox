@@ -265,11 +265,16 @@ export const ItemCell = memo(function ItemCell({
   );
 });
 
-/** A subfolder on the page Folders: a double-click, or Enter, opens it; what is dragged onto it goes into it. */
+/**
+ * A subfolder on the page Folders, as an album's card: its newest item (or the newest of the folders below) with a
+ * folder's mark, else the folder's icon; its name; what it holds and the span of its dates taken. A double-click, or
+ * Enter, opens it; what is dragged onto it goes into it.
+ */
 export const FolderTile = memo(function FolderTile({
   folder,
   drop,
   onItsWay,
+  folderCount,
   top,
   left,
   width,
@@ -284,8 +289,14 @@ export const FolderTile = memo(function FolderTile({
   drop: "ok" | "no" | undefined;
   /** How far it is on its way to another drive, while it is. */
   onItsWay: number | undefined;
+  /** The folders in it, which it tells where it holds nothing else of its own. */
+  folderCount: number;
 }) {
+  const backend = useBackend();
   const { t, f } = useI18n();
+  // A cover that could not be shown gives way to the folder's icon, until the folder has another.
+  const [failed, setFailed] = useState<number | null>(null);
+  const cover = folder.coverItemId !== null && folder.coverItemId !== failed ? folder.coverItemId : null;
   return (
     <div
       className="cell"
@@ -304,14 +315,31 @@ export const FolderTile = memo(function FolderTile({
         aria-pressed={selected}
         {...tileEvents(handlers, { folder: folder.id })}
       >
-        <span className="cell-preview" data-folder="" style={{ height: previewHeight }}>
-          <Folder size={46} strokeWidth={1.3} aria-hidden />
-        </span>
+        {cover !== null ? (
+          <span className="cell-preview" data-folder="" data-picture="" style={{ height: previewHeight }}>
+            <img
+              src={backend.thumbnailUrl(cover, folder.coverStamp ?? 0, "grid")}
+              alt=""
+              decoding="async"
+              draggable={false}
+              onError={() => setFailed(cover)}
+            />
+            <span className="cell-folder-mark">
+              <Folder size={12} strokeWidth={2.25} aria-hidden />
+            </span>
+          </span>
+        ) : (
+          <span className="cell-preview" data-folder="" style={{ height: previewHeight }}>
+            <Folder size={46} strokeWidth={1.3} aria-hidden />
+          </span>
+        )}
         <span className="cell-name" data-one-line="">
           {folder.name}
         </span>
         <span className="cell-meta">
-          {onItsWay !== undefined ? t.transferOnTheWay(f.percent(onItsWay)) : t.folderTileMeta(folder.items, folder.files)}
+          {onItsWay !== undefined
+            ? t.transferOnTheWay(f.percent(onItsWay))
+            : t.folderTileMeta(folder.items, folder.files, folderCount, f.span(folder.firstDay, folder.lastDay))}
         </span>
       </button>
       <Pick

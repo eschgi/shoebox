@@ -6,7 +6,7 @@
 // Explorer is copied or moved in (`folders/drag.tsx`).
 
 import { ChevronRight, Ellipsis, Folder, FolderOpen, FolderPlus, FolderSearch, Plus } from "lucide-react";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { FolderNode } from "../api/types";
 import { HOLD_MS } from "../clicks/clicks";
 import { holdPress } from "../clicks/press";
@@ -18,6 +18,7 @@ import { useOperations, type Operations } from "../folders/Operations";
 import { copyPaths } from "../folders/paths";
 import { useFoldersOnTheWay } from "../folders/transfers";
 import { crumbsOf, folderTree, type FolderTree } from "../folders/tree";
+import { TreeResizer, useTreeWidth } from "../folders/treeWidth";
 import { useI18n } from "../i18n/i18n";
 import { errorText, useBackend, useLibrary, useNavigation, useSettings, useToast, type FolderSelect } from "../state/app";
 import { TimelineView } from "../timeline/TimelineView";
@@ -214,6 +215,9 @@ function FolderTreeNav({
   const drag = useDrag();
   const dropTarget = useDropTarget();
   const onItsWay = useFoldersOnTheWay();
+  // Its width, as the line beside it sets it: its default until it is set.
+  const element = useRef<HTMLElement>(null);
+  const [width, setWidth] = useTreeWidth();
   // A folder's menu, at a point: its row's right-click, the menu key on it, a press held, or its ⋯.
   const [menu, setMenu] = useState<{ node: FolderNode; at: MenuPoint } | null>(null);
   const [removing, setRemoving] = useState<FolderNode | null>(null);
@@ -235,7 +239,13 @@ function FolderTreeNav({
   walk(tree.children.get(null) ?? [], 0);
 
   return (
-    <nav className="folder-tree" aria-label={t.foldersTitle}>
+    <nav
+      ref={element}
+      className="folder-tree"
+      aria-label={t.foldersTitle}
+      data-sized={width !== null || undefined}
+      style={width !== null ? ({ "--folder-tree-width": `${width}px` } as CSSProperties) : undefined}
+    >
       <div className="folder-tree-head">
         <h1>{t.foldersTitle}</h1>
       </div>
@@ -354,6 +364,7 @@ function FolderTreeNav({
         />
       )}
       {removing && <RemoveLibraryFolder folder={removing} onDone={() => setRemoving(null)} />}
+      <TreeResizer tree={element} width={width} onWidth={setWidth} />
     </nav>
   );
 }

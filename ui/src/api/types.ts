@@ -377,6 +377,12 @@ export interface FolderNode {
   items: number;
   /** The other files in it, not counting the folders below. */
   files: number;
+  /** The first and last days its items were taken; with no item of its own, those of the folders below. */
+  firstDay: string | null;
+  lastDay: string | null;
+  /** What its tile shows: its newest item, as its album from a folder has; else the newest of the folders below. */
+  coverItemId: number | null;
+  coverStamp: number | null;
 }
 
 /** What an operation works on: items, other files and folders, by their ids. */

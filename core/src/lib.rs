@@ -1938,6 +1938,10 @@ impl Library {
             path: path.to_string_lossy().into_owned(),
             items: 0,
             files: 0,
+            first_day: None,
+            last_day: None,
+            cover_item_id: None,
+            cover_stamp: None,
         })
     }
 

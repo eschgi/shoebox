@@ -728,7 +728,10 @@ describe("files and folders", () => {
     const tree = await screen.findByRole("navigation", { name: "Folders" });
     await user.click(within(tree).getByRole("button", { name: /^Pictures/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Pictures" })).toBeInTheDocument();
-    expect(grid().getByRole("button", { name: /^Camera Roll/ })).toBeInTheDocument();
+    // A subfolder shows its newest item, as its album does, and the span of its dates taken.
+    const cameraRoll = grid().getByRole("button", { name: /^Camera Roll/ });
+    expect(cameraRoll.querySelector("img")).not.toBeNull();
+    expect(within(cameraRoll).getByText(/^963 items · /)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "New folder" }));
     const dialog = screen.getByRole("dialog", { name: "New folder in Pictures" });
@@ -738,6 +741,9 @@ describe("files and folders", () => {
     expect(await screen.findByText("Made the folder Trips")).toBeInTheDocument();
     // A click selects a subfolder, a double-click opens it.
     const trips = await grid().findByRole("button", { name: /^Trips/ });
+    // Nothing in it: the folder's icon, no cover.
+    expect(trips.querySelector("img")).toBeNull();
+    expect(within(trips).getByText("Empty")).toBeInTheDocument();
     await user.click(trips);
     expect(screen.getByText("1 selected")).toBeInTheDocument();
     expect(trips).toHaveAttribute("aria-pressed", "true");
@@ -747,6 +753,21 @@ describe("files and folders", () => {
     // Its way back up.
     await user.click(within(screen.getByRole("navigation", { name: "Where" })).getByRole("button", { name: "Pictures" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Pictures" })).toBeInTheDocument();
+  });
+
+  it("moves the line beside the tree with the keyboard, and remembers it", async () => {
+    const user = userEvent.setup();
+    start();
+    await user.click(await screen.findByRole("button", { name: "Folders" }));
+    const tree = await screen.findByRole("navigation", { name: "Folders" });
+    expect(tree).not.toHaveAttribute("data-sized");
+    const line = within(tree).getByRole("separator", { name: "Resize the folders" });
+    line.focus();
+    // jsdom lays nothing out: End takes it as wide as an empty page allows, the least.
+    await user.keyboard("{End}");
+    expect(tree).toHaveAttribute("data-sized");
+    expect(tree.style.getPropertyValue("--folder-tree-width")).toBe("200px");
+    expect(localStorage.getItem("shoebox.folders.treeWidth")).toBe("200");
   });
 });
 

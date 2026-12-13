@@ -22,6 +22,7 @@
 }
 
 .folder-tree {
+  position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
@@ -29,6 +30,61 @@
   width: clamp(200px, 18vw + 40px, 264px);
   min-height: 0;
   border-right: 1px solid var(--line);
+}
+
+/* As the line beside it set it (folders/treeWidth.tsx), never so wide that the folder shown has less than 480 px. */
+.folder-tree[data-sized] {
+  width: clamp(200px, var(--folder-tree-width), max(200px, 100% - 480px));
+}
+
+/* The line between the tree and the folder shown: its border, 9 px wide to the pointer, drawn thicker while pointed
+   at or dragged, and in the accent when focused from the keyboard. */
+.folder-tree-resize {
+  position: absolute;
+  top: 0;
+  right: -5px;
+  bottom: 0;
+  z-index: 3;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.folder-tree-resize::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  border-radius: 2px;
+  content: "";
+  transition:
+    background-color 0.12s,
+    left 0.12s,
+    width 0.12s;
+}
+
+.folder-tree-resize:hover::after,
+.folder-tree-resize[data-dragging]::after {
+  left: 3px;
+  width: 3px;
+  background: var(--text-3);
+}
+
+.folder-tree-resize:focus-visible {
+  outline: none;
+}
+
+.folder-tree-resize:focus-visible::after {
+  left: 3px;
+  width: 3px;
+  background: var(--accent);
+}
+
+/* While the line is dragged, the pointer stays the line's over the whole page and no text is selected. */
+.folders-page:has(.folder-tree-resize[data-dragging]) {
+  cursor: col-resize;
+  user-select: none;
 }
 
 .folder-tree-head {

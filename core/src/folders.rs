@@ -282,7 +282,8 @@ pub(crate) fn infos(connection: &Connection, scanning: &[i64]) -> Result<Vec<Lib
 }
 
 /// Every folder of every library folder, the library folders themselves included, by their library folder's path and
-/// then their own, each with how many items and other files it holds itself.
+/// then their own, each with how many items and other files it holds itself, the days its items were taken and its
+/// cover: its own newest item, as its album from a folder has, or, with no item of its own, of the folders below.
 pub(crate) fn tree(connection: &Connection) -> Result<Vec<FolderNode>> {
     let counts = |sql: &str| -> Result<HashMap<i64, u32>> {
         let mut statement = connection.prepare_cached(sql)?;
@@ -296,12 +297,13 @@ pub(crate) fn tree(connection: &Connection) -> Result<Vec<FolderNode>> {
         crate::timeline::SHOWN
     ))?;
     let files = counts("select folder_id, count(*) from file group by folder_id")?;
+    let own = shown_in_folders(connection)?;
     let mut statement = connection.prepare_cached(
         "select f.id, f.library_folder_id, f.parent_id, f.relative_path, f.name, l.path
          from folder f join library_folder l on l.id = f.library_folder_id
          order by l.path, f.relative_path",
     )?;
-    let nodes = statement
+    let mut nodes: Vec<FolderNode> = statement
         .query_map([], |row| {
             let id: i64 = row.get(0)?;
             let relative: String = row.get(3)?;
@@ -314,10 +316,89 @@ pub(crate) fn tree(connection: &Connection) -> Result<Vec<FolderNode>> {
                 path: absolute(Path::new(&root), &relative).to_string_lossy().into_owned(),
                 items: items.get(&id).copied().unwrap_or(0),
                 files: files.get(&id).copied().unwrap_or(0),
+                first_day: None,
+                last_day: None,
+                cover_item_id: None,
+                cover_stamp: None,
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
+    // A folder with no item of its own shows what the folders below it hold: each folder's own is added to every
+    // folder above it.
+    let parents: HashMap<i64, Option<i64>> = nodes.iter().map(|node| (node.id, node.parent_id)).collect();
+    let mut below: HashMap<i64, Shown> = HashMap::new();
+    for (&id, shown) in &own {
+        let mut parent = parents.get(&id).copied().flatten();
+        while let Some(at) = parent {
+            below
+                .entry(at)
+                .and_modify(|merged| merged.merge(shown))
+                .or_insert_with(|| shown.clone());
+            parent = parents.get(&at).copied().flatten();
+        }
+    }
+    for node in &mut nodes {
+        if let Some(shown) = own.get(&node.id).or_else(|| below.get(&node.id)) {
+            node.first_day = Some(shown.first_day.clone());
+            node.last_day = Some(shown.last_day.clone());
+            node.cover_item_id = Some(shown.cover.1);
+            node.cover_stamp = Some(shown.cover_stamp);
+        }
+    }
     Ok(nodes)
+}
+
+/// What a folder's items, or those of the folders below it, show on its tile.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Shown {
+    first_day: String,
+    last_day: String,
+    /// The newest item, by its date taken and then its id, as an album's cover is chosen.
+    cover: (i64, i64),
+    cover_stamp: i64,
+}
+
+impl Shown {
+    fn merge(&mut self, other: &Shown) {
+        if other.first_day < self.first_day {
+            self.first_day.clone_from(&other.first_day);
+        }
+        if other.last_day > self.last_day {
+            self.last_day.clone_from(&other.last_day);
+        }
+        if other.cover > self.cover {
+            self.cover = other.cover;
+            self.cover_stamp = other.cover_stamp;
+        }
+    }
+}
+
+/// Each folder's own items as its tile shows them: the days they were taken and the newest of them.
+fn shown_in_folders(connection: &Connection) -> Result<HashMap<i64, Shown>> {
+    let shown = crate::timeline::SHOWN;
+    let mut statement = connection.prepare_cached(&format!(
+        "select folder_id, first_day, last_day, taken_local_ms, id, stamp from (
+             select i.folder_id, i.taken_local_ms, i.id, i.stamp,
+                 min(i.taken_day) over folder as first_day, max(i.taken_day) over folder as last_day,
+                 row_number() over (folder order by i.taken_local_ms desc, i.id desc) as place
+             from item i where {shown}
+             window folder as (partition by i.folder_id))
+         where place = 1"
+    ))?;
+    let shown = statement
+        .query_map([], |row| {
+            Ok((
+                row.get(0)?,
+                Shown {
+                    first_day: row.get(1)?,
+                    last_day: row.get(2)?,
+                    cover: (row.get(3)?, row.get(4)?),
+                    cover_stamp: row.get(5)?,
+                },
+            ))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(shown)
 }
 
 #[cfg(test)]

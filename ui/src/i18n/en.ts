@@ -533,14 +533,23 @@ export function makeEn(f: Formatter) {
         : itemCount === 0
           ? files(fileCount)
           : f.list([items(itemCount), files(fileCount)]),
-    folderTileMeta: (itemCount: number, fileCount: number) =>
-      itemCount + fileCount === 0
-        ? "Empty"
-        : f.list(
-            [itemCount > 0 ? items(itemCount) : null, fileCount > 0 ? files(fileCount) : null].filter(
-              (part): part is string => part !== null,
-            ),
-          ),
+    /**
+     * Under a subfolder's tile: what it holds itself, or with nothing of its own its folders, and the span of its
+     * dates taken, `97 items · Feb 2026`, `3 folders · 2024 – 2026`.
+     */
+    folderTileMeta: (itemCount: number, fileCount: number, folderCount: number, span: string | null) => {
+      const holds =
+        itemCount + fileCount > 0
+          ? f.list(
+              [itemCount > 0 ? items(itemCount) : null, fileCount > 0 ? files(fileCount) : null].filter(
+                (part): part is string => part !== null,
+              ),
+            )
+          : folderCount > 0
+            ? folders(folderCount)
+            : "Empty";
+      return span ? `${holds} · ${span}` : holds;
+    },
     emptyFolder: "Nothing in this folder",
     noFoldersTitle: "No folders yet",
     noFoldersText: "Add a folder, and Shoebox shows it here with everything in it.",
@@ -548,6 +557,8 @@ export function makeEn(f: Formatter) {
     deselectFolder: (name: string) => `Deselect ${name}`,
     expandFolder: (name: string) => `Show the folders in ${name}`,
     collapseFolder: (name: string) => `Hide the folders in ${name}`,
+    /** The line between the tree and the folder shown, which a drag or the arrow keys move. */
+    resizeFolders: "Resize the folders",
     openInFolders: "Open in Folders",
     newFolderInIt: "New folder in it",
     removeFromLibrary: "Remove from the library…",

@@ -698,6 +698,13 @@ pub struct FolderNode {
     pub items: u32,
     /// The other files in it, not counting those of the folders below.
     pub files: u32,
+    /// The first and last days its items were taken (`taken_day`); with no item of its own, those of the folders below.
+    pub first_day: Option<String>,
+    pub last_day: Option<String>,
+    /// What its tile shows: its newest item, as its album from a folder has; with no item of its own, the newest of
+    /// the folders below. `None` where there is none at all.
+    pub cover_item_id: Option<i64>,
+    pub cover_stamp: Option<i64>,
 }
 
 /// What an operation works on: items, other files and folders, by their ids.

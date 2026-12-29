@@ -47,7 +47,7 @@ pub(crate) fn with_date_taken(jpeg: &[u8], taken: NaiveDateTime, offset_minutes:
 
 /// An APP1 segment of EXIF of the date taken alone (`taken::write::date_exif`).
 fn exif_segment(taken: NaiveDateTime, offset_minutes: Option<i32>) -> Vec<u8> {
-    crate::taken::write::jpeg_segment(&crate::taken::write::date_exif(taken, offset_minutes)).unwrap_or_default()
+    crate::exif::jpeg_segment(&crate::taken::write::date_exif(taken, offset_minutes, 1)).unwrap_or_default()
 }
 
 /// Writes the photo into the folder under the first of its names that is free, never over a file, and to the disk

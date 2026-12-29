@@ -61,6 +61,16 @@ export interface TakenReport {
   kept: TakenKept[];
 }
 
+/** What rotating photos did. */
+export interface RotateReport {
+  /** The photos turned. */
+  rotated: number;
+  /** Of those, the ones whose rotation Shoebox keeps, as their files cannot take it. */
+  kept: number;
+  /** The ones left as they were, as their files are not there now. */
+  missing: number;
+}
+
 /** The last change of an item's date taken, while it can be put back. */
 export interface TakenChangeInfo {
   beforeLocal: string;
@@ -195,8 +205,11 @@ export interface ItemDetails {
   camera: CameraInfo | null;
   location: Location | null;
   albums: AlbumLink[];
-  /** The WebView shows the original itself; otherwise the preview thumbnail stands in. */
+  /** The WebView shows the original itself, turned as the photo is; otherwise the preview thumbnail stands in. */
   viewable: boolean;
+  /** Shoebox keeps a rotation of the photo its file could not take. */
+  rotationKept: boolean;
+  /** Changes when the file changes, as in the timeline. */
   stamp: number;
 }
 

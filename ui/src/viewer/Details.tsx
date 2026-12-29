@@ -242,6 +242,7 @@ export function Details({
           >
             <p className="details-value selectable">{details.fileName}</p>
             <p className="details-line">{fileLine(details, t, f)}</p>
+            {details.rotationKept && <p className="details-line">{t.rotationKept}</p>}
             <p className="details-line details-path selectable">{details.folderPath}</p>
             <div className="details-links">
               <button type="button" className="btn btn-link" onClick={reveal}>

@@ -613,6 +613,10 @@ struct ToRead {
     file_name: String,
     kind: ItemKind,
     modified_ms: i64,
+    /// The file's orientation as it was read before, if it was.
+    orientation: Option<u8>,
+    /// The rotation Shoebox keeps for it, in quarter turns (`rotation`).
+    kept_rotation: u8,
 }
 
 enum Read {
@@ -625,7 +629,8 @@ fn read_batch(inner: &Inner, library: &mut Connection, workers: usize, changes: 
     let _files = inner.indexer.hold_files();
     let batch: Vec<ToRead> = {
         let mut statement = library.prepare_cached(
-            "select i.id, i.stamp, i.relative_path, l.path, i.file_name, i.kind, i.modified_at
+            "select i.id, i.stamp, i.relative_path, l.path, i.file_name, i.kind, i.modified_at,
+                 case when i.read_state = 1 then i.orientation end, i.kept_rotation
              from item i join library_folder l on l.id = i.library_folder_id
              where i.pending_read = 1 and i.offline = 0
              order by i.modified_at desc limit ?1",
@@ -642,6 +647,8 @@ fn read_batch(inner: &Inner, library: &mut Connection, workers: usize, changes: 
                     file_name: row.get(4)?,
                     kind: if kind == 1 { ItemKind::Video } else { ItemKind::Photo },
                     modified_ms: row.get(6)?,
+                    orientation: row.get(7)?,
+                    kept_rotation: row.get(8)?,
                 })
             })?
             .collect::<rusqlite::Result<_>>()?
@@ -677,7 +684,7 @@ fn read_batch(inner: &Inner, library: &mut Connection, workers: usize, changes: 
                  orientation = ?8, duration_ms = ?9, taken_local = ?10, taken_local_ms = ?11,
                  taken_offset_minutes = ?12, taken_utc = ?13, taken_day = ?14, taken_source = ?15,
                  camera_make = ?16, camera_model = ?17, lens = ?18, f_number = ?19, exposure_time = ?20, iso = ?21,
-                 focal_length_mm = ?22, latitude = ?23, longitude = ?24, altitude_m = ?25,
+                 focal_length_mm = ?22, latitude = ?23, longitude = ?24, altitude_m = ?25, kept_rotation = ?26,
                  read_state = 1, read_error = null, pending_read = 0
              where id = ?1 and stamp = ?2",
         )?;
@@ -688,10 +695,17 @@ fn read_batch(inner: &Inner, library: &mut Connection, workers: usize, changes: 
             match result {
                 Some(Read::Done(metadata, taken)) => {
                     let taken = taken::change::applied(&transaction, item.id, taken)?;
-                    let aspect = match (metadata.width, metadata.height) {
-                        (Some(width), Some(height)) => Some(aspect_milli(width, height)),
-                        _ => None,
+                    // Turned by another program meanwhile, the file tells its rotation, and Shoebox keeps none.
+                    let kept_rotation = match item.orientation {
+                        Some(orientation) if orientation != metadata.orientation => 0,
+                        _ => item.kept_rotation,
                     };
+                    let (width, height) = if kept_rotation % 2 == 1 {
+                        (metadata.height, metadata.width)
+                    } else {
+                        (metadata.width, metadata.height)
+                    };
+                    let aspect = width.zip(height).map(|(width, height)| aspect_milli(width, height));
                     let camera = metadata.camera.clone().unwrap_or_default();
                     let location = metadata.location.clone();
                     done.execute(params![
@@ -699,8 +713,8 @@ fn read_batch(inner: &Inner, library: &mut Connection, workers: usize, changes: 
                         item.stamp,
                         metadata.format,
                         files::mime_type(&metadata.format),
-                        metadata.width,
-                        metadata.height,
+                        width,
+                        height,
                         aspect,
                         metadata.orientation,
                         metadata.duration_ms,
@@ -720,6 +734,7 @@ fn read_batch(inner: &Inner, library: &mut Connection, workers: usize, changes: 
                         location.as_ref().map(|location| location.latitude),
                         location.as_ref().map(|location| location.longitude),
                         location.as_ref().and_then(|location| location.altitude_m),
+                        kept_rotation,
                     ])?;
                 }
                 Some(Read::Failed(code)) => {

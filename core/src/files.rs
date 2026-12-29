@@ -262,6 +262,12 @@ pub(crate) fn is_viewable(format: &str) -> bool {
     )
 }
 
+/// Whether the WebView shows an original turned as its EXIF orientation says: Chromium, WebView2's on Windows, passes
+/// over a WebP's, and WebKit over a PNG's.
+pub(crate) fn is_turned_by_webview(format: &str) -> bool {
+    format != "WebP" && (format != "PNG" || cfg!(windows))
+}
+
 /// Whether the format is an ISO base media video, whose metadata `bmff` reads.
 pub(crate) fn is_iso_video(format: &str) -> bool {
     matches!(format, "MP4" | "MOV" | "M4V" | "3GP")

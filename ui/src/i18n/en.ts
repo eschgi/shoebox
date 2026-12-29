@@ -518,6 +518,18 @@ export function makeEn(f: Formatter) {
       fileModified: "From the file’s date modified",
       shoebox: "Kept by Shoebox",
     } satisfies Record<TakenSource, string>,
+    rotateLeft: "Rotate left",
+    rotateRight: "Rotate right",
+    rotated: {
+      done: (count: number) => (one(count) ? `Rotated ${n(count)} photo` : `Rotated ${n(count)} photos`),
+      /** Of those rotated, after `done`: the ones whose files cannot take the rotation, and the ones not rotated. */
+      keptCount: (count: number) => ` · ${n(count)} kept by Shoebox`,
+      missingCount: (count: number) => ` · ${n(count)} not there now`,
+      /** None rotated: their files are gone, or on a drive not connected. */
+      missing: (count: number) =>
+        one(count) ? "Not rotated: its file isn’t there now" : `Not rotated: the files of ${n(count)} photos aren’t there now`,
+    },
+    rotationKept: "Shoebox keeps the rotation for itself: the file can’t take it",
     changeTakenEllipsis: "Change the date taken…",
     takenChange: {
       title: "Change the date taken",

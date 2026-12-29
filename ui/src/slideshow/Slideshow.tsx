@@ -87,7 +87,9 @@ export function Slideshow({
   if (entry && missing.has(id)) {
     slide = { id, source: "", video: false, missing: true };
   } else if (entry && (details || unreadable.has(id))) {
-    const original = details?.viewable ? backend.originalUrl(details.path) : null;
+    const original = details?.viewable
+      ? backend.originalUrl(details.path, details.kind === "photo" ? details.stamp : undefined)
+      : null;
     slide =
       original && !failedSources.has(original)
         ? { id, source: original, video: kindOf(entry) === "video", missing: false }
@@ -140,7 +142,7 @@ export function Slideshow({
     if (nextEntry && nextDetails && kindOf(nextEntry) === "photo" && nextEntry[0] !== id) {
       const image = new Image();
       image.src = nextDetails.viewable
-        ? backend.originalUrl(nextDetails.path)
+        ? backend.originalUrl(nextDetails.path, nextDetails.stamp)
         : backend.thumbnailUrl(nextEntry[0], nextEntry[5], "preview");
     }
   }, [nextEntry, nextDetails, id, backend]);

@@ -96,7 +96,8 @@ describe("the video player", () => {
     await user.keyboard("<<<");
     expect(screen.getByRole("button", { name: "Speed" })).toHaveTextContent("1×");
 
-    // Repeat, by its button and by R.
+    // Repeat, by its button and by R, which rotates a photo: a video offers no rotation.
+    expect(screen.queryByRole("button", { name: "Rotate right" })).not.toBeInTheDocument();
     const repeat = screen.getByRole("button", { name: "Repeat" });
     await user.click(repeat);
     expect(repeat).toHaveAttribute("aria-pressed", "true");

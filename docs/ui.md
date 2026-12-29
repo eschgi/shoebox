@@ -49,20 +49,21 @@ the repository; what was decided is written down here.
 - **A selection** turns the top bar into the selection's: ✕, *9 selected · from Saturday, 28 November*, then, for photos
   and videos alone, *Add to album* and *Slideshow* (and *Remove from album* on an album of one's own), then *Copy to…*,
   *Move to…*, *Rename…* (for one), *Move to the Recycle Bin* and ⋯ with *Show in Folders* (not on the page Folders) and
-  *Show in Explorer*, which show the first. *Add to album* opens a popover: *Find or name an album*, then *New album*
-  (named after the day when one day is selected, after the month when a whole month is, *November 2026*, which the top
-  bar names too, *72 selected · from November 2026*, or after what was typed), then the user's own albums, the most
-  recently changed first. Albums from folders are not offered: they follow their folder, and *Copy to…* or *Move to…*
-  puts items into one. Adding confirms in a toast with *Open album*. *Copy to…* and *Move to…* ask where (*Move 9 items
-  and 2 files to*): the library folders and every folder in them as a tree to open, a folder moved neither into itself
-  nor below it, *Another folder…* for the system's picker, and *A name taken there gets a number: nothing is replaced*;
-  then a toast says what was done, *Moved 9 items to D:\Photos\Sorted* (or *2 of 3*), with how many were there already
-  or could not be moved, and, for a folder outside the library, that Shoebox no longer shows them. *Rename…* edits the
-  name before the ending (*Boarding pass* | *.pdf*), refusing a name Windows does not take or another there has. *Move
-  to the Recycle Bin* asks first (*Move 2 items and 1 folder to the Recycle Bin?*, a folder going with everything in
-  it). Where the actions' names do not fit beside the count (a narrow window, a long language), they become icons named
-  in their tooltips, and where even then the bar is short, *Show* and the sort keep their icons alone: measured rather
-  than at a fixed width, so that German fits a window of 960 px.
+  *Show in Explorer*, which show the first, and *Rotate left*, *Rotate right* and *Change the date taken…*. *Add to
+  album* opens a popover: *Find or name an album*, then *New album* (named after the day when one day is selected, after
+  the month when a whole month is, *November 2026*, which the top bar names too, *72 selected · from November 2026*, or
+  after what was typed), then the user's own albums, the most recently changed first. Albums from folders are not
+  offered: they follow their folder, and *Copy to…* or *Move to…* puts items into one. Adding confirms in a toast with
+  *Open album*. *Copy to…* and *Move to…* ask where (*Move 9 items and 2 files to*): the library folders and every
+  folder in them as a tree to open, a folder moved neither into itself nor below it, *Another folder…* for the system's
+  picker, and *A name taken there gets a number: nothing is replaced*; then a toast says what was done, *Moved 9 items
+  to D:\Photos\Sorted* (or *2 of 3*), with how many were there already or could not be moved, and, for a folder outside
+  the library, that Shoebox no longer shows them. *Rename…* edits the name before the ending (*Boarding pass* | *.pdf*),
+  refusing a name Windows does not take or another there has. *Move to the Recycle Bin* asks first (*Move 2 items and 1
+  folder to the Recycle Bin?*, a folder going with everything in it). Where the actions' names do not fit beside the
+  count (a narrow window, a long language), they become icons named in their tooltips, and where even then the bar is
+  short, *Show* and the sort keep their icons alone: measured rather than at a fixed width, so that German fits a window
+  of 960 px.
 - **Sort and show**: Date taken (from the item's own data), Date modified, Date added, Name, File size, in the order the
   field suggests: *Newest first* or *Oldest first* for the dates, *A to Z* or *Z to A* for the name (which starts at A),
   *Largest first* or *Smallest first* for the size (which starts at the largest). The dates group the timeline into
@@ -70,17 +71,23 @@ the repository; what was decided is written down here.
   by albums too); name and size show one grid, and *Group by* waits, greyed, for a date. Switching between days and
   months keeps the item at the top where it was.
 - **Viewer**, always on black. The top bar has the way back, the file name, the date and the item's place in its day (*4
-  of 9*), *Add to album*, *Slideshow* (from this item on), *Open in the default app*, *Move to the Recycle Bin*, ⋯
-  (*Copy to…*, *Move to…*, *Rename…*, *Change the date taken…*, *Show in Folders*, *Show in Explorer*), *Full screen*
-  and *Details*. Arrows to
-  either side; the day's items in a strip below, a thumbnail that could not be made marked quietly in its place.
-  *Details*: Taken (with where the date comes from), Camera, File (with *Show in Explorer* and *Copy path*), Location
-  (with *Open in a map*, which opens OpenStreetMap in the system's browser), Albums (the album of its folder and the
-  user's own it is in), Modified and Added. Where the date comes from is marked in a neutral tone, not the accent. A
-  video has the player's controls in place of the strip, and its details a *Video* section: its length, size and frames
-  a second; its codec, HDR and bit rate; its sound; and how Shoebox plays it (*Plays in Shoebox as it is*, *Converted
-  for playback with Windows' codecs*, *Windows lacks its decoder*). In full screen the item fills the screen, and the
-  bars float over it and fade away with the arrows while the mouse rests.
+  of 9*), for a photo *Rotate left* and *Rotate right*, *Add to album*, *Slideshow* (from this item on), *Open in the
+  default app*, *Move to the Recycle Bin*, ⋯ (*Copy to…*, *Move to…*, *Rename…*, *Change the date taken…*, *Show in
+  Folders*, *Show in Explorer*), *Full screen* and *Details*. Arrows to either side; the day's items in a strip below, a
+  thumbnail that could not be made marked quietly in its place. *Details*: Taken (with where the date comes from),
+  Camera, File (with *Show in Explorer* and *Copy path*), Location (with *Open in a map*, which opens OpenStreetMap in
+  the system's browser), Albums (the album of its folder and the user's own it is in), Modified and Added. Where the
+  date comes from is marked in a neutral tone, not the accent. A video has the player's controls in place of the strip,
+  and its details a *Video* section: its length, size and frames a second; its codec, HDR and bit rate; its sound; and
+  how Shoebox plays it (*Plays in Shoebox as it is*, *Converted for playback with Windows' codecs*, *Windows lacks its
+  decoder*). In full screen the item fills the screen, and the bars float over it and fade away with the arrows while
+  the mouse rests.
+- **Rotating photos** (`architecture.md`, *Rotating photos*): a quarter turn at each press, in the viewer (its two
+  buttons, R and Shift+R) or for the photos selected (⋯ and Shoebox's menu; the videos among them stay as they are, and
+  all stay selected). In the viewer the photo turns at once, by a short move, and Shoebox saves it without asking; a
+  selection's toast counts, *Rotated 8 photos*, with *· 2 kept by Shoebox* and *· 1 not there now* where that is so.
+  Where the file cannot take the rotation, a toast in the viewer and a line under File in the details say *Shoebox keeps
+  the rotation for itself: the file can’t take it*. Videos offer no rotation.
 - **The date taken, changed.** In the details, Taken has *Change*, which turns it into a date field and a time field in
   place, with a line on what happens (*Shoebox writes it into the file. Its date modified becomes today.*, or why Shoebox
   keeps it for itself) and *Save* and *Cancel*. A date changed since shows *· written by Shoebox* or, as its source,
@@ -174,12 +181,13 @@ the repository; what was decided is written down here.
   held or a finger held where set so. It is for the tile, which it selects alone first unless it is selected, or for all
   that is selected with it, as in Explorer. For a photo or a video: *Open* (in bold, with *Enter*), *Slideshow from
   here*, *Open in the default app*, *Add to album ›* (the picker beside it), *Show in Folders* (on the page Folders
-  *Show in the timeline*), *Show in Explorer*, *Copy to…*, *Move to…*, *Rename…* (*F2*), *Copy path* (*Ctrl+Shift+C*)
-  and *Move to the Recycle Bin* (*Del*); for another file *Open*, *Show in Folders*, *Show in Explorer* and the same
-  operations; for a subfolder the folder's menu; for several, under *3 selected*, *Slideshow of these* and *Add to album
-  ›* while only photos and videos are selected, *Copy to…*, *Move to…* and *Move to the Recycle Bin*. Up and Down go
-  through it, Right opens the submenu; a press elsewhere, Esc or a scroll closes it. The browser's own menu shows
-  nowhere but in a field and in text that can be selected.
+  *Show in the timeline*), *Show in Explorer*, for a photo *Rotate left* and *Rotate right*, *Change the date taken…*,
+  *Copy to…*, *Move to…*, *Rename…* (*F2*), *Copy path* (*Ctrl+Shift+C*) and *Move to the Recycle Bin* (*Del*); for
+  another file *Open*, *Show in Folders*, *Show in Explorer* and the same operations; for a subfolder the folder's menu;
+  for several, under *3 selected*, *Slideshow of these* and *Add to album ›*, *Rotate left*, *Rotate right* and *Change
+  the date taken…* while only photos and videos are selected, *Copy to…*, *Move to…* and *Move to the Recycle Bin*. Up
+  and Down go through it, Right opens the submenu; a press elsewhere, Esc or a scroll closes it. The browser's own menu
+  shows nowhere but in a field and in text that can be selected.
 - **A copy or a move that takes long** (to another drive, or many bytes) shows a card at the bottom of the window once
   it has taken more than a moment: *Moving Camera Roll to Photos*, how far in percent, *Stop*, a bar, *181 of 963 files
   · 1.3 GB of 6.9 GB · less than a minute left*, and for a folder going to another drive *Another drive: all of it is
@@ -284,6 +292,7 @@ the repository; what was decided is written down here.
 | Ctrl+K | goes to *Search albums* (the German UI writes *Strg K*, as German keyboards do); in its list ↑ ↓ choose, Enter opens, Esc closes |
 | ← →, Home, End | the previous, next, first and last item in the viewer; on Settings' tabs, the tab before and after, the first and the last |
 | I | shows or hides the details |
+| R, Shift+R | a photo in the viewer: rotates it to the right, to the left |
 | F11 | full screen, anywhere; Esc leaves it before it closes anything else |
 | F | full screen, in the viewer |
 | Space or K, J and L, Shift + ← → | a video: plays and pauses; 10 seconds back and forward; 5 seconds back and forward |
@@ -362,6 +371,7 @@ in every language, though Italian writes its weekdays and months small inside a 
 | item, *9 items*, *9 selected* | Element, *9 Elemente*, *9 ausgewählt* | elemento, *9 elementi*, *9 selezionati* | a photo or a video |
 | date taken, *Taken* | Aufnahmedatum, *Aufnahme* | data acquisizione, *Acquisizione* | the date from the item's own data (`docs/architecture.md`), with where it came from |
 | *Change the date taken…*, *Shift them all*, *Give them one date* | *Aufnahmedatum ändern…*, *Alle verschieben*, *Ein Datum für alle* | *Cambia la data di acquisizione…*, *Spostali tutti*, *Dai a tutti una data* | the dialog that changes the date taken of many, and its two ways |
+| *Rotate left*, *Rotate right* | *Nach links drehen*, *Nach rechts drehen* | *Ruota a sinistra*, *Ruota a destra* | turns a photo by a quarter turn and saves it |
 | *Kept by Shoebox*, *Put back* | *Von Shoebox behalten*, *Zurücksetzen* | *Tenuta da Shoebox*, *Ripristina* | a date the file cannot take, which Shoebox keeps; undoes the last change of a date taken |
 | date modified, date added | Änderungsdatum, hinzugefügt am | ultima modifica, data di aggiunta | the file's last change; when Shoebox first found it |
 | *Timeline* | *Zeitachse* | *Cronologia* | the home page |

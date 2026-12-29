@@ -33,6 +33,10 @@ paths:
   decision is `decidePlayback`, a pure function, and the player `useVideoPlayer` with `VideoPlayer.tsx`. A frame is
   drawn from a `<video>` of its own with `crossOrigin` (`src/viewer/frame.ts`), never the one on the screen. jsdom
   plays nothing and lays nothing out: the player's tests stub `canPlayType`, the stage's size and `captureFrame`.
+- A photo rotated in the viewer (`src/viewer/useRotation.ts`) is turned by CSS until the turned file's picture has
+  loaded; the core gives every picture turned as it is to be shown (`viewable` is false where the WebView would not turn
+  the original itself), so nothing else in the UI turns one. An address of a thumbnail or a photo's original carries the
+  item's stamp, or the WebView shows the picture it holds of the file before.
 - Layout runs in WebView2 on Windows and in WebKitGTK on Linux: check what WebKit does differently (a block's margin
   carried over a column break, animation frames that stop in a hidden window) as well as Chromium.
 - The timeline is laid out by `src/layout/justified.ts` from the items' aspect ratios and only the rows near the

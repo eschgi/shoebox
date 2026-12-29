@@ -186,6 +186,8 @@ describe("clicks", () => {
       "Add to album",
       "Show in Folders",
       "Show in Explorer",
+      "Rotate left",
+      "Rotate right",
       "Change the date taken…",
       "Copy to…",
       "Move to…",
@@ -410,6 +412,37 @@ describe("the date taken", () => {
     await user.click(within(details).getByRole("button", { name: "Put back" }));
     await waitFor(() => expect(within(details).queryByText("Wednesday, 1 January 2020")).not.toBeInTheDocument());
     expect(within(details).queryByRole("button", { name: "Put back" })).not.toBeInTheDocument();
+  });
+});
+
+describe("rotating", () => {
+  it("rotates the photos selected, leaves a video among them, and keeps them selected", async () => {
+    const user = userEvent.setup();
+    const mock = start();
+    const day = (await mock.timeline({ sort: "taken", order: "desc", show: "all", album: null })).groups[0]!.items;
+    const before = await Promise.all(day.map(([id]) => mock.itemDetails(id)));
+    expect(before.filter((item) => item.kind === "photo")).toHaveLength(8);
+
+    await user.click(await screen.findByRole("button", { name: "Select all 9 items of Saturday 28 November" }));
+    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("menuitem", { name: "Rotate left" }));
+
+    expect(await screen.findByText("Rotated 8 photos")).toBeInTheDocument();
+    expect(screen.getByText("9 selected")).toBeInTheDocument();
+    for (const { id, kind, width, height } of before) {
+      const turned = kind === "photo" ? { width: height, height: width } : { width, height };
+      expect(await mock.itemDetails(id)).toMatchObject(turned);
+    }
+  });
+
+  it("offers nothing to rotate for a video", async () => {
+    const user = userEvent.setup();
+    start({ settings: { show: "videos" } });
+    const [video] = await screen.findAllByRole("button", { name: /^Video of / });
+    await user.pointer({ keys: "[MouseRight]", target: video! });
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Change the date taken…" })).toBeInTheDocument();
+    expect(within(menu).queryByRole("menuitem", { name: /^Rotate/ })).not.toBeInTheDocument();
   });
 });
 

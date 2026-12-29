@@ -56,6 +56,7 @@ export const tauriBackend: Backend = {
   takenPlan: (itemIds) => invoke("taken_plan", { itemIds }),
   changeTaken: (itemIds, change) => invoke("change_taken", { itemIds, change }),
   putBackTaken: (itemIds) => invoke("put_back_taken", { itemIds }),
+  rotate: (itemIds, quarterTurns) => invoke("rotate", { itemIds, quarterTurns }),
 
   albums: () => invoke("albums"),
   createAlbum: (name, itemIds) => invoke("create_album", { name, itemIds }),
@@ -107,7 +108,8 @@ export const tauriBackend: Backend = {
   thumbnailUrl: (id, stamp, size) => `${convertFileSrc(String(id), "thumb")}?size=${size}&v=${stamp}`,
   // The id after `file/`, added on its own: convertFileSrc would encode the slash.
   fileThumbnailUrl: (fileId, stamp, size) => `${convertFileSrc("file", "thumb")}/${fileId}?size=${size}&v=${stamp}`,
-  originalUrl: (path) => convertFileSrc(path),
+  // The asset protocol reads the path alone and passes over the stamp.
+  originalUrl: (path, stamp) => (stamp === undefined ? convertFileSrc(path) : `${convertFileSrc(path)}?v=${stamp}`),
 
   receiveStatus: () => invoke("receive_status"),
   setReceiving: (on) => invoke("set_receiving", { on }),

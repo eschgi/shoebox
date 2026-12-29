@@ -14,6 +14,11 @@ paths:
   JPEG or PNG has none), into a hidden copy beside the file that `platform::replace_file` puts in its place, under
   `Indexer::hold_files`. A RAW file is never written; its date, and any the file cannot take, is kept in `taken_change`
   and laid over the file's by `change::applied` each time the indexer reads it.
+- A photo's rotation (`src/rotation/`) is written the same way, by `operations::rewrite`, never by decoding the picture:
+  the EXIF orientation of a JPEG, PNG, WebP or TIFF, the `irot` property of a HEIF or AVIF, for its thumbnail and
+  auxiliary pictures too. What the file cannot take is `item.kept_rotation`: `width`, `height` and `aspect_milli` are as
+  displayed, with it, and whatever decodes a file turns the picture by `orientation` and then by it. Where metadata lies
+  in a file, and putting it back in, is `src/exif.rs`, for the date and the rotation alike.
 - The schema is `src/db/library/*.sql` and `src/db/thumbnails/*.sql`, applied in order and counted by
   `PRAGMA user_version`. Until the first release `001_initial.sql` changes in place; after it, a change is a new
   numbered file, and one that shipped is never edited.
@@ -36,8 +41,8 @@ paths:
   and videos into the upload folder, every other file into the files folder, programs, scripts and shortcuts as well;
   all but photos and videos marked from elsewhere, `platform::mark_from_elsewhere`. `save_video_frame` (`src/frame.rs`)
   writes a new JPEG beside the video, `create_new` under a free name. `change_taken` writes the date taken alone into
-  the file (above). Converted videos go into `videos\` in the data
-  folder alone (`src/video/cache.rs`).
+  the file and `rotate` the rotation (above). Converted videos go into `videos\` in the data folder alone
+  (`src/video/cache.rs`).
 - Videos (`src/video/`): the core tells a video's codecs (`bmff::read_tracks`, and Media Foundation on Windows) and
   whether the system decodes it; the WebView decides what it plays as it is (`canPlayType` in the UI). Converting is
   `platform::convert_video` behind `video::Preparations`, one at a time, which takes the converter as a function so

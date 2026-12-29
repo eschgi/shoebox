@@ -1,5 +1,6 @@
 //! The operations that touch the disk, each only when the user asks: copying files and folders into a folder, moving
-//! them into one, renaming them, making a folder, and moving them to the Recycle Bin. None of them ever replaces a file.
+//! them into one, renaming them, making a folder, and moving them to the Recycle Bin. None of them ever replaces a file
+//! but `rewrite`, which changes a file's own metadata: its date taken (`taken/write.rs`) or its rotation (`rotation/`).
 //! A copy, and a move to another drive, go through a `Transfer`: they tell it how far they are and stop when it says
 //! so, leaving no file half copied and no folder in part.
 
@@ -16,6 +17,34 @@ use crate::transfer::{self, Transfer};
 /// keeping its modified time: nothing there is overwritten. Returns the copy.
 pub(crate) fn copy_file(source: &Path, destination: &Path, transfer: &Transfer) -> io::Result<PathBuf> {
     copy_into(source, destination, false, transfer)
+}
+
+/// Rewrites a file: copies it beside itself under a hidden name (the scan leaves names with a dot out), the system's
+/// own copy on Windows bringing its streams and attributes along; lets `write` change the copy; flushes it; and puts it
+/// in the file's place. On failure the copy goes and the file stays as it was.
+pub(crate) fn rewrite(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+    let temporary = beside(path)?;
+    let result = platform::copy_file_watched(path, &temporary, &mut |_| true)
+        .and_then(|()| {
+            let mut copy = OpenOptions::new().write(true).open(&temporary)?;
+            write(&mut copy)?;
+            copy.sync_all()
+        })
+        .and_then(|()| platform::replace_file(path, &temporary));
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    result
+}
+
+/// `.IMG_0931.jpg.shoebox-3f9a….tmp`, in the file's folder.
+fn beside(path: &Path) -> io::Result<PathBuf> {
+    let folder = path
+        .parent()
+        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let random = getrandom::u64().map_err(io::Error::other)?;
+    Ok(folder.join(format!(".{name}.shoebox-{random:016x}.tmp")))
 }
 
 /// Copies a file to a path that must be free, keeping its modified time; `flush` writes it to the disk first.

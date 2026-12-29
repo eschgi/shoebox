@@ -108,6 +108,7 @@ pub fn run() {
             commands::taken_plan,
             commands::change_taken,
             commands::put_back_taken,
+            commands::rotate,
             commands::albums,
             commands::create_album,
             commands::add_to_album,

@@ -114,6 +114,18 @@ pub struct TakenReport {
     pub kept: Vec<TakenKept>,
 }
 
+/// What rotating photos did.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RotateReport {
+    /// The photos turned.
+    pub rotated: u32,
+    /// Of those, the ones whose rotation Shoebox keeps, as their files cannot take it.
+    pub kept: u32,
+    /// The ones left as they were, as their files are not there now: a drive disconnected, a file just deleted.
+    pub missing: u32,
+}
+
 /// The last change of an item's date taken, which *Put back* undoes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -362,8 +374,11 @@ pub struct ItemDetails {
     pub location: Option<Location>,
     pub albums: Vec<AlbumLink>,
     /// Whether the WebView shows the original itself (JPEG, PNG, GIF, WebP, AVIF, BMP; MP4, MOV, WebM, M4V). The others
-    /// are shown through their preview thumbnail, or opened in the default app.
+    /// are shown through their preview thumbnail, or opened in the default app; a photo the WebView would not show
+    /// turned too: one whose rotation Shoebox keeps, and a WebP, or off Windows a PNG, turned by its EXIF.
     pub viewable: bool,
+    /// Whether Shoebox keeps a rotation of the photo its file could not take.
+    pub rotation_kept: bool,
     /// Changes when the file changes, as in the timeline.
     pub stamp: i64,
 }

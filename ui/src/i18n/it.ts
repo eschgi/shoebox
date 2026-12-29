@@ -506,6 +506,21 @@ export function makeIt(f: Formatter): Dictionary {
       fileModified: "Dalla data di ultima modifica del file",
       shoebox: "Tenuta da Shoebox",
     },
+    rotateLeft: "Ruota a sinistra",
+    rotateRight: "Ruota a destra",
+    rotated: {
+      done: (count) => pick(count, `${n(count)} foto ruotata`, `${n(count)} foto ruotate`, `${n(count)} di foto ruotate`),
+      keptCount: (count) => ` · ${n(count)} ${one(count) ? "tenuta" : "tenute"} da Shoebox`,
+      missingCount: (count) => ` · ${n(count)} ora non ${one(count) ? "disponibile" : "disponibili"}`,
+      missing: (count) =>
+        pick(
+          count,
+          "Non ruotata: il suo file ora non è disponibile",
+          `Non ruotate: i file di ${n(count)} foto ora non sono disponibili`,
+          `Non ruotate: i file di ${n(count)} di foto ora non sono disponibili`,
+        ),
+    },
+    rotationKept: "Shoebox tiene la rotazione per sé: il file non può contenerla",
     changeTakenEllipsis: "Cambia la data di acquisizione…",
     takenChange: {
       title: "Cambia la data di acquisizione",

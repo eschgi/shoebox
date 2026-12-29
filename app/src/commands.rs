@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use shoebox_core::{
     AlbumList, AlbumSummary, CacheInfo, CopyReport, DuplicateList, DuplicateOutcome, DuplicateResolution, ErrorCode,
     FolderCount, FolderNode, IndexStatus, ItemDetails, Library, LibraryFolderInfo, MissingCodec, MoveReport,
-    ReceiveState, ReceiveStatus, SavedFrame, SearchOverview, SearchQuery, SearchResults, Selection, Settings,
-    SettingsPatch, SystemInfo, TakenChange, TakenPlanItem, TakenReport, Target, Timeline, TimelineQuery,
+    ReceiveState, ReceiveStatus, RotateReport, SavedFrame, SearchOverview, SearchQuery, SearchResults, Selection,
+    Settings, SettingsPatch, SystemInfo, TakenChange, TakenPlanItem, TakenReport, Target, Timeline, TimelineQuery,
     VideoCacheInfo, VideoInfo, VideoPreparation,
 };
 use tauri::ipc::{InvokeBody, Request};
@@ -176,6 +176,12 @@ pub async fn change_taken(
 #[tauri::command]
 pub async fn put_back_taken(state: State<'_, AppState>, item_ids: Vec<i64>) -> CommandResult<TakenReport> {
     with_library(&state, move |library| library.put_back_taken(&item_ids)).await
+}
+
+/// Turns photos by quarter turns, clockwise, or counter-clockwise below 0: in the files that take it, else in Shoebox.
+#[tauri::command]
+pub async fn rotate(state: State<'_, AppState>, item_ids: Vec<i64>, quarter_turns: i32) -> CommandResult<RotateReport> {
+    with_library(&state, move |library| library.rotate(&item_ids, quarter_turns)).await
 }
 
 #[tauri::command]

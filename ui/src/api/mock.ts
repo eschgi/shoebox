@@ -12,6 +12,7 @@ import { generateLibrary, type MockFolder, type MockItem, type MockLanguage, typ
 import { createMockFiles, fileKindOf, namesFor, type MockFile } from "./mockFiles";
 import { createMockReceiving } from "./mockReceive";
 import { mockDuplicates, pairKey } from "./mockDuplicates";
+import { drawTurned, turnedUrl } from "./mockTurned";
 import { EXPLORER_CLICKS, NO_KEYS } from "../clicks/clicks";
 import { validName } from "../folders/tree";
 import { changed as changedLocal, plausible } from "../taken/dates";
@@ -35,6 +36,7 @@ import type {
   MissingCodec,
   MoveReport,
   ReceiveStatus,
+  RotateReport,
   SavedFrame,
   SearchFilter,
   SearchOverview,
@@ -304,9 +306,8 @@ function videoInfoOf(item: MockItem): VideoInfo {
   };
 }
 
-function urlOf(item: MockItem, original: boolean): string {
-  return original && item.clip ? `/videos/${item.clip}.webm` : `/photos/${item.photo}.jpg`;
-}
+/** The core never writes into a RAW file. */
+const RAW_FORMATS = ["ARW", "NEF", "DNG", "CR2", "CR3", "RAF", "ORF", "RW2"];
 
 function entry(item: MockItem, minute: number): TimelineEntry {
   return [item.id, Math.round(item.aspect * 1000), item.kind === "video" ? 1 : 0, item.durationMs, minute, item.stamp];
@@ -1118,10 +1119,22 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
     if (kept) {
       return kept;
     }
-    if (["ARW", "NEF", "DNG", "CR2", "CR3", "RAF", "ORF", "RW2"].includes(item.format)) {
+    if (RAW_FORMATS.includes(item.format)) {
       return "raw";
     }
     return ["GIF", "BMP", "WebM", "MKV", "AVI", "WMV", "MPEG", "MTS"].includes(item.format) ? "format" : null;
+  }
+
+  /** The quarter turns clockwise each photo was turned by, and those whose files do not take it. */
+  const rotations = new Map<number, number>();
+  const keptRotations = new Set<number>();
+  /** What a photo's older stamps were turned by, `id/stamp`: their addresses go on showing the picture as it was. */
+  const olderRotations = new Map<string, number>();
+
+  function urlOf(item: MockItem, stamp: number | undefined, original: boolean): string {
+    return original && item.clip
+      ? `/videos/${item.clip}.webm`
+      : turnedUrl(item.photo, olderRotations.get(`${item.id}/${stamp}`) ?? rotations.get(item.id) ?? 0);
   }
 
   function liveItem(id: number): MockItem {
@@ -1178,7 +1191,8 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
       camera: item.camera ? { ...item.camera } : null,
       location: item.location ? { ...item.location } : null,
       albums,
-      viewable: item.viewable,
+      viewable: item.viewable && !keptRotations.has(item.id),
+      rotationKept: keptRotations.has(item.id),
       stamp: item.stamp,
     };
   }
@@ -1864,6 +1878,40 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
         }
         return report;
       }),
+    rotate: async (itemIds, quarterTurns) => {
+      const turns = ((quarterTurns % 4) + 4) % 4;
+      const turnedNow = (id: number) => ((rotations.get(id) ?? 0) + turns) % 4;
+      const photos = itemIds.flatMap((id) => {
+        const item = items.get(id);
+        return item?.kind === "photo" && !recycled.has(id) ? [item] : [];
+      });
+      await Promise.all(photos.map((item) => drawTurned(item.photo, turnedNow(item.id))));
+      return answer(() => {
+        const report: RotateReport = { rotated: 0, kept: 0, missing: itemIds.filter((id) => recycled.has(id)).length };
+        for (const item of turns === 0 ? [] : photos) {
+          const rotation = turnedNow(item.id);
+          olderRotations.set(`${item.id}/${item.stamp}`, rotations.get(item.id) ?? 0);
+          rotations.set(item.id, rotation);
+          if (turns % 2 === 1) {
+            [item.width, item.height] = [item.height, item.width];
+            item.aspect = 1 / item.aspect;
+          }
+          item.stamp += 1;
+          if (rotation !== 0 && (RAW_FORMATS.includes(item.format) || ["GIF", "BMP"].includes(item.format))) {
+            keptRotations.add(item.id);
+            report.kept += 1;
+          } else {
+            keptRotations.delete(item.id);
+            item.modifiedAt = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+          }
+          report.rotated += 1;
+        }
+        if (report.rotated > 0) {
+          setTimeout(() => emitChange({ items: true, albums: true, folders: false, duplicates: false }), 0);
+        }
+        return report;
+      });
+    },
 
     albums: () =>
       answer<AlbumList>(() => ({
@@ -2165,9 +2213,9 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
         fullscreen = value;
       }),
 
-    thumbnailUrl: (id: number, _stamp: number, _size: ThumbnailSize) => {
+    thumbnailUrl: (id: number, stamp: number, _size: ThumbnailSize) => {
       const item = items.get(id);
-      return item ? urlOf(item, false) : "";
+      return item ? urlOf(item, stamp, false) : "";
     },
     // Windows draws a PDF's or a document's first page; the mock draws one of its own, and nothing for the rest.
     fileThumbnailUrl: (fileId: number, _stamp: number, _size: ThumbnailSize) => {
@@ -2182,9 +2230,9 @@ export function createMockBackend(options: MockOptions = {}): MockBackend {
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="210" height="297"><rect width="210" height="297" fill="#fbfbfc"/><rect x="24" y="22" width="96" height="12" rx="6" fill="#8a8f99"/>${lines}</svg>`;
       return `data:image/svg+xml,${encodeURIComponent(svg)}`;
     },
-    originalUrl: (path: string) => {
+    originalUrl: (path: string, stamp?: number) => {
       const item = paths.get(path);
-      return item ? urlOf(item, true) : "";
+      return item ? urlOf(item, stamp, true) : "";
     },
 
     onIndexStatus: (listener) => {

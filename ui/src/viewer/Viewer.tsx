@@ -20,6 +20,8 @@ import {
   MonitorPlay,
   PanelRight,
   PencilLine,
+  RotateCcw,
+  RotateCw,
   Trash,
 } from "lucide-react";
 import {
@@ -44,6 +46,7 @@ import { AlbumPicker } from "../timeline/AlbumPicker";
 import { entryAt, entryOf, kindOf, type TimelineModel } from "../timeline/model";
 import { Details } from "./Details";
 import { captureFrame } from "./frame";
+import { useRotation, type Picture } from "./useRotation";
 import { useVideoPlayer } from "./useVideoPlayer";
 import { VideoControls, VideoSurface } from "./VideoPlayer";
 import "./viewer.css";
@@ -183,7 +186,6 @@ export function Viewer({
   const toast = useToast();
   const index = model.position.get(itemId) ?? 0;
   const entry = entryOf(model, itemId);
-  const aspect = entry ? entry[1] / 1000 : 1.5;
   const kind = entry ? kindOf(entry) : "photo";
   const group = model.groupOf[index] ?? 0;
   const day = model.timeline.groups[group]?.day ?? null;
@@ -200,7 +202,8 @@ export function Viewer({
   const [failedId, setFailedId] = useState<number | null>(null);
   const details = known.get(itemId) ?? null;
   const failed = failedId === itemId;
-  const [originalLoaded, setOriginalLoaded] = useState(false);
+  /** The original last loaded, by its address. */
+  const [loadedOriginal, setLoadedOriginal] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const { fullscreen, setFullscreen } = useFullscreen();
@@ -215,7 +218,6 @@ export function Viewer({
   const [shownId, setShownId] = useState(itemId);
   if (shownId !== itemId) {
     setShownId(itemId);
-    setOriginalLoaded(false);
     setZoom(1);
     setPan({ x: 0, y: 0 });
   }
@@ -245,6 +247,8 @@ export function Viewer({
     fetchDetails(itemId).catch(() => undefined);
   }, [fetchDetails, itemId]);
 
+  const { turning, rotate } = useRotation(fetchDetails);
+
   // The item's details, and the neighbours' originals fetched ahead.
   useEffect(() => {
     let current = true;
@@ -259,7 +263,7 @@ export function Viewer({
           (value) => {
             if (value.viewable && value.kind === "photo") {
               const image = new Image();
-              image.src = backend.originalUrl(value.path);
+              image.src = backend.originalUrl(value.path, value.stamp);
             }
           },
           () => undefined,
@@ -292,6 +296,25 @@ export function Viewer({
   };
 
   const toggleFullScreen = () => setFullscreen(!fullscreen);
+
+  // The item's picture as it is now: the details know of a file Shoebox has just changed before the timeline does.
+  const ahead = entry && details && details.stamp > entry[5] ? details : null;
+  const milliAspect = ahead?.width && ahead.height ? Math.round((ahead.width * 1000) / ahead.height) : entry?.[1];
+  const current: Picture = {
+    stamp: ahead?.stamp ?? entry?.[5] ?? 0,
+    aspect: (milliAspect ?? 1500) / 1000,
+    original: details?.viewable
+      ? backend.originalUrl(details.path, kind === "photo" ? details.stamp : undefined)
+      : null,
+  };
+
+  /** Turns the photo by a quarter turn, clockwise with 1 and counter-clockwise with -1. */
+  const rotatePhoto = (quarterTurns: 1 | -1) => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    // An original still on its way would come from the file already turned.
+    rotate(itemId, { ...current, original: current.original === loadedOriginal ? loadedOriginal : null }, quarterTurns);
+  };
 
   const failAction = (error: unknown) => toast.show({ message: errorText(t, error), tone: "error" });
 
@@ -362,6 +385,11 @@ export function Viewer({
       toggleDetails();
     } else if (!ctrl && (event.key === "f" || event.key === "F")) {
       toggleFullScreen();
+    } else if (!ctrl && !event.altKey && (event.key === "r" || event.key === "R") && kind === "photo") {
+      // One turn a press: held down, the key repeats.
+      if (!event.repeat) {
+        rotatePhoto(event.shiftKey ? -1 : 1);
+      }
     } else if (event.key === "Delete") {
       onAsk({ kind: "recycle", selection: { items: [itemId] } });
     } else if (ctrl && (event.key === "+" || event.key === "=")) {
@@ -416,11 +444,14 @@ export function Viewer({
     }
   };
 
-  // The item as large as the stage allows, in its own aspect.
+  // The item as large as the stage allows, in its own aspect; a photo being rotated as it was before, turned by CSS and
+  // as large as the stage allows then.
+  const turned = turning.get(itemId) ?? null;
+  const { stamp, aspect, original } = turned?.picture ?? current;
   const fitWidth = size.width > 0 ? Math.min(size.width, size.height * aspect) : 0;
   const fitHeight = fitWidth / aspect;
-  const preview = entry ? backend.thumbnailUrl(itemId, entry[5], "preview") : "";
-  const original = details?.viewable ? backend.originalUrl(details.path) : null;
+  const turnedScale = turned && turned.turns % 2 !== 0 ? Math.min(size.width, size.height / aspect) / fitHeight : 1;
+  const preview = entry ? backend.thumbnailUrl(itemId, stamp, "preview") : "";
   const dateLine = [
     details ? f.fullDate(details.takenLocal) : day ? f.capitalize(f.day(day)) : null,
     details ? f.time(details.takenLocal) : entry ? f.minuteOfDay(entry[4]) : null,
@@ -447,6 +478,28 @@ export function Viewer({
           <div className="viewer-meta">{dateLine}</div>
         </div>
         <div className="viewer-actions">
+          {kind === "photo" && (
+            <>
+              <button
+                type="button"
+                className="viewer-icon"
+                aria-label={t.rotateLeft}
+                title={t.rotateLeft}
+                onClick={() => rotatePhoto(-1)}
+              >
+                <RotateCcw size={20} strokeWidth={2} aria-hidden />
+              </button>
+              <button
+                type="button"
+                className="viewer-icon"
+                aria-label={t.rotateRight}
+                title={t.rotateRight}
+                onClick={() => rotatePhoto(1)}
+              >
+                <RotateCw size={20} strokeWidth={2} aria-hidden />
+              </button>
+            </>
+          )}
           <AlbumPicker
             itemIds={[itemId]}
             suggestedName={day ? f.dateLong(day) : t.untitledAlbum}
@@ -603,17 +656,25 @@ export function Viewer({
                   transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)`,
                 }}
               >
-                {preview && kind === "photo" && <img className="viewer-preview" src={preview} alt="" draggable={false} />}
-                {original && kind === "photo" && (
-                  <img
-                    key={original}
-                    className="viewer-original"
-                    data-loaded={originalLoaded || undefined}
-                    src={original}
-                    alt={details?.fileName ?? ""}
-                    draggable={false}
-                    onLoad={() => setOriginalLoaded(true)}
-                  />
+                {kind === "photo" && (
+                  <div
+                    className="viewer-photo"
+                    data-turning={turned !== null || undefined}
+                    style={turned ? { transform: `rotate(${turned.turns * 90}deg) scale(${turnedScale})` } : undefined}
+                  >
+                    {preview && <img className="viewer-preview" src={preview} alt="" draggable={false} />}
+                    {original && (
+                      <img
+                        key={original}
+                        className="viewer-original"
+                        data-loaded={original === loadedOriginal || undefined}
+                        src={original}
+                        alt={details?.fileName ?? ""}
+                        draggable={false}
+                        onLoad={() => setLoadedOriginal(original)}
+                      />
+                    )}
+                  </div>
                 )}
                 {kind === "video" && (
                   <VideoSurface

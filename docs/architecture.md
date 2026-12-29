@@ -138,9 +138,9 @@ can be from is refused before anything is written.
 - **Into the file** where its format holds the date (`core/src/taken/write.rs`): JPEG (the EXIF of its APP1 segment),
   PNG (`eXIf`), WebP (`EXIF`), TIFF, HEIC, HEIF and AVIF (their `Exif` item): `DateTimeOriginal` and
   `DateTimeDigitized` written over in place, each moved by the same span, so that the rules read the new date back and
-  the zone stays as it was. A JPEG or PNG with no EXIF gets a small one with the date alone (`DateTimeOriginal`,
-  `OffsetTimeOriginal`, `SubSecTimeOriginal`), as a video's frame does. MP4, MOV, M4V and 3GP: their QuickTime
-  `creationdate`, its zone kept, and the `mvhd` creation time.
+  the zone stays as it was. A JPEG or PNG with no EXIF, or one holding the orientation alone, gets a small one with the
+  date (`DateTimeOriginal`, `OffsetTimeOriginal`, `SubSecTimeOriginal`), as a video's frame does. MP4, MOV, M4V and 3GP:
+  their QuickTime `creationdate`, its zone kept, and the `mvhd` creation time.
 - **Never over the file where it lies**: it is copied beside itself under a hidden name (`.IMG_1.jpg.shoebox-….tmp`,
   which the scan leaves out), the copy changed and flushed, and then put in its place at once (`ReplaceFileW` on
   Windows, which keeps the file's attributes and streams, the Mark of the Web among them; a rename elsewhere). A failure
@@ -153,6 +153,33 @@ can be from is refused before anything is written.
   a date Shoebox keeps given up for the one it kept before or for the file's own. The record of each change is
   `taken_change`; the indexer reads a written file again as any other, and when it finds a date other than the one
   Shoebox left, another program changed it: the record goes, and with it Put back.
+
+### Rotating photos
+
+The user turns photos by a quarter turn, left or right: one in the viewer, or those selected (`Library::rotate`;
+`core/src/rotation/`). The rotation is saved, in the file wherever its format has a place for it, so that every program
+that follows it shows the photo turned; the picture itself is never decoded and written again. Videos are not rotated.
+
+- **Into the file**: JPEG, PNG, WebP and TIFF keep it as the EXIF orientation, changed in place, or added to an EXIF
+  that has none, or in a small EXIF of its own where the file has none. HEIC, HEIF and AVIF keep it as their property
+  `irot`, their EXIF orientation being for information alone: that of the main picture, of its embedded thumbnail and of
+  its depth or alpha pictures, changed in place, or added, the places of the pictures' data in `iloc` moved with it. The
+  file is replaced as for a date taken: a copy beside it, changed, flushed and put in its place.
+- **The date modified** becomes today, but where the photo's date taken rests on it (no date in its metadata nor a time
+  in its name): there the file keeps it, so that a photo rotated today stays on its day.
+- **In Shoebox alone** (`kept_rotation`, in quarter turns clockwise) where the file cannot take it: a RAW file, a GIF or
+  a BMP, a file read-only, online only, or one whose writing failed. The indexer lays it over the file's own each time
+  it reads the file, the thumbnails and the preview are turned by it, and the details say so. Rotated again, the photo
+  is offered all of it once more. When another program changes the file's own orientation, the kept rotation goes. A
+  copy made of the file does not carry it.
+- **Nothing to put back**: rotating the other way undoes it. Changing the date taken, or putting it back, leaves the
+  rotation as it is.
+- **On the screen** the viewer turns the photo at once, by CSS, and shows the turned file when its picture has loaded
+  (`ui/src/viewer/useRotation.ts`); presses while a file is being written go into it together, in one more write. The
+  WebView shows a JPEG and an AVIF turned as their files say, but Chromium passes over a WebP's orientation and WebKit,
+  off Windows, over a PNG's, and none knows of a rotation Shoebox keeps: `ItemDetails.viewable` is false for those, and
+  the turned preview stands in (a rotated GIF or animated WebP then stands still). Other programs decide for themselves:
+  most follow a JPEG's and a HEIC's orientation, some not a PNG's or a WebP's.
 
 ### Albums
 
@@ -181,7 +208,7 @@ can be from is refused before anything is written.
 | --- | --- |
 | `library_folder` | `id`, `path`, `added_at`, `watching`, `missing` (a disconnected drive) |
 | `folder` | `id`, `library_folder_id`, `parent_id`, `relative_path`, `name`, `hidden_as_album`: every folder the scan found in a library folder, the library folder itself included |
-| `item` | `id`, `library_folder_id`, `folder_id`, `relative_path`, `file_name`, `name_key` (the name as it sorts), `kind`, `format`, `mime_type`, `size_bytes`, `modified_at`, `added_at`, `offline` (OneDrive's online-only), `stamp` (changes with the file), `read_state`, `pending_read`, `read_error`, `width`, `height`, `aspect_milli`, `orientation`, `duration_ms`, `taken_local`, `taken_local_ms`, `taken_offset_minutes`, `taken_utc`, `taken_day`, `taken_source`, `camera_make`, `camera_model`, `lens`, `f_number`, `exposure_time`, `iso`, `focal_length_mm`, `latitude`, `longitude`, `altitude_m`, `thumbnail_state`, `sha256` and `hashed_stamp` (the file's hash, when its size is shared, and its stamp then) |
+| `item` | `id`, `library_folder_id`, `folder_id`, `relative_path`, `file_name`, `name_key` (the name as it sorts), `kind`, `format`, `mime_type`, `size_bytes`, `modified_at`, `added_at`, `offline` (OneDrive's online-only), `stamp` (changes with the file), `read_state`, `pending_read`, `read_error`, `width`, `height`, `aspect_milli`, `orientation` (the file's), `kept_rotation` (what Shoebox keeps over it, in quarter turns clockwise), `duration_ms`, `taken_local`, `taken_local_ms`, `taken_offset_minutes`, `taken_utc`, `taken_day`, `taken_source`, `camera_make`, `camera_model`, `lens`, `f_number`, `exposure_time`, `iso`, `focal_length_mm`, `latitude`, `longitude`, `altitude_m`, `thumbnail_state`, `sha256` and `hashed_stamp` (the file's hash, when its size is shared, and its stamp then) |
 | `file` | `id`, `library_folder_id`, `folder_id`, `relative_path`, `file_name`, `name_key`, `kind` (`FileKind` as JSON names it), `size_bytes`, `modified_at`, `added_at`, `offline`, `stamp`, `sha256`, `hashed_stamp`: every other file the scan found, which is no photo or video |
 | `album`, `album_item` | an album's `id`, `name`, `cover_item_id`, `created_at`, `changed_at`; its items with `added_at` |
 | `setting` | `key`, `value` (JSON) |
@@ -196,7 +223,7 @@ timeline and groups it into days without a zone. Indices serve it, each other so
 waits for its thumbnail) and the scan (`library_folder_id` and `relative_path`, unique); `file` has its own for a folder
 and for each sort. `002_files.sql` adds it to a library made before, and asks for the files folder to join the library
 once (`addFilesFolder`); `003_duplicates.sql` adds the hashes and the three tables of duplicates; `004_taken_change.sql` the record of
-changed dates taken. The schema is SQL
+changed dates taken; `005_rotation.sql` the rotation Shoebox keeps. The schema is SQL
 files applied in order at start and counted by `PRAGMA user_version`. At 100,000 items the timeline takes some 70 ms in
 a debug build, and every sort under 90 ms (`core/tests/performance.rs`).
 
@@ -206,8 +233,8 @@ a debug build, and every sort under 90 ms (`core/tests/performance.rs`).
   thousands of small ones, which NTFS and Windows Defender's scanning make slow, and deleting it makes them again.
 - **Two sizes.** *Grid*: the short edge 360 px (a panorama's long edge at most 1440), JPEG at quality 80, PNG where the
   image is transparent, sharp at twice the timeline's size. *Preview*: the long edge 2560 px, made only when the viewer
-  asks for it, for the formats the WebView cannot show itself (HEIC/HEIF, TIFF, RAW); JPEG, PNG, GIF, WebP, AVIF and BMP
-  originals are shown as they are.
+  asks for it, for the formats the WebView cannot show itself (HEIC/HEIF, TIFF, RAW) and a photo it would not show
+  turned (*Rotating photos*); JPEG, PNG, GIF, WebP, AVIF and BMP originals are shown as they are.
 - **Decoding.** The `image` crate for JPEG, PNG, GIF, WebP, BMP and TIFF, with the EXIF orientation applied; a large
   JPEG is decoded at a reduced scale through `jpeg-decoder`. On Windows the Shell's `IShellItemImageFactory` for
   everything else: HEIC and HEIF (with Windows' HEIF and HEVC extensions), RAW (with the Raw Image Extension) and a frame
@@ -227,7 +254,7 @@ a debug build, and every sort under 90 ms (`core/tests/performance.rs`).
   files *Show* takes, sorted, filtered and grouped by day, each item as a compact tuple of id, aspect ratio, kind,
   length, minute and stamp and each file as one of id, kind, name, size, minute, stamp and folder, so that 100,000 items
   are a few megabytes and the layout and the scrubber are right from the start, with how many of each kind there are for
-  *Show*), `item_details`, `albums` (one's own and those from folders), `create_album`, `add_to_album`,
+  *Show*), `item_details`, `rotate`, `albums` (one's own and those from folders), `create_album`, `add_to_album`,
   `remove_from_album`, `rename_album`, `delete_album`, `hide_folder_album`, `folders` (every folder of the library, for
   the page *Folders* and *Copy to…*), `copy_to` and `move_to` (a selection of items, files and folders, and a folder or
   none, which asks with the system's picker, and a `transfer` id the UI follows), `copy_dropped` and `move_dropped`
@@ -262,7 +289,9 @@ a debug build, and every sort under 90 ms (`core/tests/performance.rs`).
   the file; `/file/<id>` serves a file's first page as the Shell draws it (`Library::file_thumbnail`, made each time),
   and fails where it draws none, so that the tile shows the kind's icon. A few threads of the app's own answer it, the
   newest request first: what the timeline asked for last is what is on screen. Originals come through Tauri's asset
-  protocol, scoped to the library folders and the converted videos alone, with range requests so that videos seek.
+  protocol, scoped to the library folders and the converted videos alone, with range requests so that videos seek; a
+  photo's address carries its stamp (`?v=`), which the protocol passes over, so that the WebView fetches a file that
+  changed again.
 - **Dialogs.** The folder pickers are `rfd`'s, over the window, in Windows' own language.
 - **Capabilities.** The WebView gets these commands, the events and three calls on its window (`show`, `setTheme`,
   `setFullscreen`), and nothing else: no file system, dialog or shell of its own (`app/capabilities/main.json`).

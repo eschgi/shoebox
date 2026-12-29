@@ -9,18 +9,21 @@
 //! - MP4, MOV, M4V and 3GP: `com.apple.quicktime.creationdate`, its zone kept, and the `mvhd` creation time.
 //!
 //! A file is never written over where it lies: it is copied beside itself under a hidden name, the copy changed and
-//! flushed, and then put in its place at once (`platform::replace_file`). What it was before is known by what was
+//! flushed, and then put in its place at once (`operations::rewrite`). What it was before is known by what was
 //! done (`Written`), which undoes it. Every other format keeps its date in Shoebox alone.
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use chrono::{NaiveDateTime, Timelike};
 use serde::{Deserialize, Serialize};
 
-use crate::{bmff, files, platform};
+use crate::exif::{
+    self, ASCII, EXIF_IFD, LONG, ORIENTATION, SHORT, Tiff, be_u32, be_uint, boxes_in, child, sum_png_chunks,
+};
+use crate::{bmff, files, operations};
 
 /// Whether Shoebox writes the date taken into a format's files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -120,7 +123,7 @@ fn rewrite(path: &Path, format: &str, op: Op<'_>) -> io::Result<Option<Written>>
         let Some((written, patches)) = found else {
             return Ok(None);
         };
-        replace(path, |copy| {
+        operations::rewrite(path, |copy| {
             for (at, bytes) in &patches {
                 copy.seek(SeekFrom::Start(*at))?;
                 copy.write_all(bytes)?;
@@ -133,41 +136,13 @@ fn rewrite(path: &Path, format: &str, op: Op<'_>) -> io::Result<Option<Written>>
         let Some(written) = edit_image(&mut bytes, format, op) else {
             return Ok(None);
         };
-        replace(path, |copy| {
+        operations::rewrite(path, |copy| {
             copy.set_len(0)?;
             copy.seek(SeekFrom::Start(0))?;
             copy.write_all(&bytes)
         })?;
         Ok(Some(written))
     }
-}
-
-/// Copies the file beside itself under a hidden name (the scan leaves names with a dot out), the system's own copy
-/// on Windows bringing its streams and attributes along; lets `write` change the copy; flushes it; and puts it in the
-/// file's place. On failure the copy goes and the file stays as it was.
-fn replace(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
-    let temporary = beside(path)?;
-    let result = platform::copy_file_watched(path, &temporary, &mut |_| true)
-        .and_then(|()| {
-            let mut copy = OpenOptions::new().write(true).open(&temporary)?;
-            write(&mut copy)?;
-            copy.sync_all()
-        })
-        .and_then(|()| platform::replace_file(path, &temporary));
-    if result.is_err() {
-        let _ = fs::remove_file(&temporary);
-    }
-    result
-}
-
-/// `.IMG_0931.jpg.shoebox-3f9a….tmp`, in the file's folder.
-fn beside(path: &Path) -> io::Result<PathBuf> {
-    let folder = path
-        .parent()
-        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let random = getrandom::u64().map_err(io::Error::other)?;
-    Ok(folder.join(format!(".{name}.shoebox-{random:016x}.tmp")))
 }
 
 // The dates as text.
@@ -194,43 +169,8 @@ fn shifted_text(bytes: &[u8], pattern: &str, seconds: i64) -> Option<Vec<u8>> {
 
 // Photos.
 
-/// Where a photo's EXIF is.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Block {
-    /// Its TIFF data.
-    tiff: Range<usize>,
-    /// The APP1 segment or the chunk that holds it, whole.
-    holder: Range<usize>,
-    /// A PNG chunk's start, whose sum follows its data.
-    png_chunk: Option<usize>,
-}
-
-#[derive(Debug, Default)]
-struct Photo {
-    blocks: Vec<Block>,
-    /// Where an EXIF block goes in a JPEG or PNG that has none.
-    insert_at: Option<usize>,
-}
-
 fn edit_image(bytes: &mut Vec<u8>, format: &str, op: Op<'_>) -> Option<Written> {
-    let photo = match format {
-        "JPEG" => jpeg(bytes),
-        "PNG" => png(bytes),
-        "WebP" => webp(bytes),
-        "TIFF" => Photo {
-            blocks: vec![Block {
-                tiff: 0..bytes.len(),
-                holder: 0..bytes.len(),
-                png_chunk: None,
-            }],
-            insert_at: None,
-        },
-        "HEIC" | "HEIF" | "AVIF" => Photo {
-            blocks: heif(bytes).into_iter().collect(),
-            insert_at: None,
-        },
-        _ => return None,
-    };
+    let photo = exif::find(bytes, format)?;
     match op {
         Op::Shift {
             wall_seconds,
@@ -257,17 +197,17 @@ fn edit_image(bytes: &mut Vec<u8>, format: &str, op: Op<'_>) -> Option<Written> 
                 });
             }
             let target = otherwise?;
-            if !photo.blocks.is_empty() {
-                return None;
-            }
-            let at = photo.insert_at?;
-            let tiff = date_exif(target.wall_clock, target.offset_minutes);
-            let holder = if format == "JPEG" {
-                jpeg_segment(&tiff)?
-            } else {
-                png_chunk(b"eXIf", &tiff)
+            photo.insert_at?;
+            let orientation = match photo.blocks.as_slice() {
+                [] => 1,
+                // The one a rotation wrote (`rotation/write.rs`) makes way, its orientation kept.
+                [block] if exif::is_orientation_alone(&bytes[block.tiff.clone()]) => {
+                    exif::orientation(&bytes[block.tiff.clone()])
+                }
+                _ => return None,
             };
-            bytes.splice(at..at, holder);
+            let tiff = date_exif(target.wall_clock, target.offset_minutes, orientation);
+            exif::put(bytes, format, &photo, &tiff)?;
             Some(Written::Added)
         }
         Op::SetMovieHeader(_) => None,
@@ -278,321 +218,18 @@ fn edit_image(bytes: &mut Vec<u8>, format: &str, op: Op<'_>) -> Option<Written> 
             if !is_added(bytes, &block.tiff) {
                 return None;
             }
-            bytes.drain(block.holder.clone());
+            match exif::orientation(&bytes[block.tiff.clone()]) {
+                1 => {
+                    bytes.drain(block.holder.clone());
+                }
+                // Turned since: its rotation stays.
+                orientation => exif::put(bytes, format, &photo, &exif::orientation_exif(orientation))?,
+            }
             Some(Written::Added)
         }
     }
 }
 
-fn be_u16(bytes: &[u8], at: usize) -> Option<usize> {
-    let pair = bytes.get(at..at + 2)?;
-    Some(usize::from(u16::from_be_bytes([pair[0], pair[1]])))
-}
-
-fn be_u32(bytes: &[u8], at: usize) -> Option<usize> {
-    let four = bytes.get(at..at + 4)?;
-    usize::try_from(u32::from_be_bytes([four[0], four[1], four[2], four[3]])).ok()
-}
-
-fn be_uint(bytes: &[u8], at: usize, size: usize) -> Option<u64> {
-    let field = bytes.get(at..at + size)?;
-    Some(field.iter().fold(0u64, |value, byte| (value << 8) | u64::from(*byte)))
-}
-
-/// A JPEG's segments up to its picture: the APP1 segments of EXIF, and the place for one after the start or after
-/// the JFIF segment that comes first.
-fn jpeg(bytes: &[u8]) -> Photo {
-    let mut photo = Photo::default();
-    if !bytes.starts_with(&[0xFF, 0xD8]) {
-        return photo;
-    }
-    photo.insert_at = Some(2);
-    let mut at = 2;
-    let mut first = true;
-    while bytes.get(at) == Some(&0xFF) {
-        let mut marker_at = at + 1;
-        while bytes.get(marker_at) == Some(&0xFF) {
-            marker_at += 1;
-        }
-        let Some(&marker) = bytes.get(marker_at) else {
-            break;
-        };
-        if marker == 0xDA || marker == 0xD9 {
-            break;
-        }
-        if (0xD0..=0xD7).contains(&marker) || marker == 0x01 {
-            at = marker_at + 1;
-            continue;
-        }
-        let Some(length) = be_u16(bytes, marker_at + 1).filter(|length| *length >= 2) else {
-            break;
-        };
-        let data = marker_at + 3..marker_at + 1 + length;
-        if data.end > bytes.len() {
-            break;
-        }
-        if marker == 0xE1 && bytes[data.clone()].starts_with(b"Exif\0\0") {
-            photo.blocks.push(Block {
-                tiff: data.start + 6..data.end,
-                holder: at..data.end,
-                png_chunk: None,
-            });
-        }
-        if first && marker == 0xE0 {
-            photo.insert_at = Some(data.end);
-        }
-        first = false;
-        at = data.end;
-    }
-    photo
-}
-
-/// A PNG's `eXIf` chunk, and the place for one after `IHDR`.
-fn png(bytes: &[u8]) -> Photo {
-    let mut photo = Photo::default();
-    if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        return photo;
-    }
-    let mut at = 8;
-    while let Some(length) = be_u32(bytes, at) {
-        let kind = &bytes.get(at + 4..at + 8).unwrap_or_default();
-        let data = at + 8..at + 8 + length;
-        let end = data.end + 4;
-        if end > bytes.len() {
-            break;
-        }
-        match *kind {
-            b"IHDR" => photo.insert_at = Some(end),
-            b"eXIf" => {
-                let prefix = if bytes[data.clone()].starts_with(b"Exif\0\0") {
-                    6
-                } else {
-                    0
-                };
-                photo.blocks.push(Block {
-                    tiff: data.start + prefix..data.end,
-                    holder: at..end,
-                    png_chunk: Some(at),
-                });
-            }
-            b"IEND" => break,
-            _ => {}
-        }
-        at = end;
-    }
-    photo
-}
-
-/// A WebP's `EXIF` chunk.
-fn webp(bytes: &[u8]) -> Photo {
-    let mut photo = Photo::default();
-    let mut at = 12;
-    while let Some(four) = bytes.get(at + 4..at + 8) {
-        let length = u32::from_le_bytes([four[0], four[1], four[2], four[3]]) as usize;
-        let data = at + 8..at + 8 + length;
-        if data.end > bytes.len() {
-            break;
-        }
-        if &bytes[at..at + 4] == b"EXIF" {
-            let prefix = if bytes[data.clone()].starts_with(b"Exif\0\0") {
-                6
-            } else {
-                0
-            };
-            photo.blocks.push(Block {
-                tiff: data.start + prefix..data.end,
-                holder: at..data.end + (length & 1),
-                png_chunk: None,
-            });
-        }
-        at = data.end + (length & 1);
-    }
-    photo
-}
-
-/// The boxes in a range of the bytes: their kinds and where their bodies are.
-fn boxes_in(bytes: &[u8], range: Range<usize>) -> Vec<([u8; 4], Range<usize>)> {
-    let mut found = Vec::new();
-    let mut at = range.start;
-    while at + 8 <= range.end && found.len() < 4096 {
-        let Some(mut size) = be_u32(bytes, at) else {
-            break;
-        };
-        let kind = [bytes[at + 4], bytes[at + 5], bytes[at + 6], bytes[at + 7]];
-        let mut header = 8;
-        if size == 1 {
-            let Some(large) = be_uint(bytes, at + 8, 8).and_then(|large| usize::try_from(large).ok()) else {
-                break;
-            };
-            size = large;
-            header = 16;
-        } else if size == 0 {
-            size = range.end - at;
-        }
-        if size < header || at + size > range.end {
-            break;
-        }
-        found.push((kind, at + header..at + size));
-        at += size;
-    }
-    found
-}
-
-fn child(boxes: &[([u8; 4], Range<usize>)], kind: &[u8; 4]) -> Option<Range<usize>> {
-    boxes
-        .iter()
-        .find(|(found, _)| found == kind)
-        .map(|(_, body)| body.clone())
-}
-
-/// A HEIF image's `Exif` item: its `infe` in `iinf`, its place in `iloc`, in the file or in `idat`. Its data starts
-/// with the length of what comes before the TIFF data (`Exif\0\0`, as a rule).
-fn heif(bytes: &[u8]) -> Option<Block> {
-    let top = boxes_in(bytes, 0..bytes.len());
-    let meta = child(&top, b"meta")?;
-    let inner = boxes_in(bytes, meta.start + 4..meta.end);
-    let iinf = child(&inner, b"iinf")?;
-    let iloc = child(&inner, b"iloc")?;
-
-    let entries_at = if bytes.get(iinf.start) == Some(&0) { 6 } else { 8 };
-    let id = boxes_in(bytes, iinf.start + entries_at..iinf.end)
-        .into_iter()
-        .filter(|(kind, _)| kind == b"infe")
-        .find_map(|(_, infe)| {
-            let version = *bytes.get(infe.start)?;
-            let (id, kind_at) = match version {
-                2 => (be_u16(bytes, infe.start + 4)?, infe.start + 8),
-                3 => (be_u32(bytes, infe.start + 4)?, infe.start + 10),
-                _ => return None,
-            };
-            (bytes.get(kind_at..kind_at + 4)? == b"Exif").then_some(id)
-        })?;
-
-    let version = *bytes.get(iloc.start)?;
-    let sizes = *bytes.get(iloc.start + 4)?;
-    let (offset_size, length_size) = (usize::from(sizes >> 4), usize::from(sizes & 15));
-    let sizes = *bytes.get(iloc.start + 5)?;
-    let base_size = usize::from(sizes >> 4);
-    let index_size = if version == 1 || version == 2 {
-        usize::from(sizes & 15)
-    } else {
-        0
-    };
-    let (count, mut at) = if version < 2 {
-        (be_u16(bytes, iloc.start + 6)?, iloc.start + 8)
-    } else {
-        (be_u32(bytes, iloc.start + 6)?, iloc.start + 10)
-    };
-    for _ in 0..count.min(4096) {
-        let item = if version < 2 {
-            at += 2;
-            be_u16(bytes, at - 2)?
-        } else {
-            at += 4;
-            be_u32(bytes, at - 4)?
-        };
-        let method = if version == 1 || version == 2 {
-            at += 2;
-            be_u16(bytes, at - 2)? & 15
-        } else {
-            0
-        };
-        let reference = be_u16(bytes, at)?;
-        let base = be_uint(bytes, at + 2, base_size)?;
-        let extents = be_u16(bytes, at + 2 + base_size)?;
-        at += 4 + base_size;
-        let extent_size = index_size + offset_size + length_size;
-        if item == id {
-            if extents != 1 || reference != 0 {
-                return None;
-            }
-            let offset = be_uint(bytes, at + index_size, offset_size)?;
-            let length = be_uint(bytes, at + index_size + offset_size, length_size)?;
-            let start = match method {
-                0 => 0,
-                1 => child(&inner, b"idat")?.start as u64,
-                _ => return None,
-            } + base
-                + offset;
-            let start = usize::try_from(start).ok()?;
-            let end = start.checked_add(usize::try_from(length).ok()?)?;
-            let header = be_u32(bytes, start)?;
-            let tiff = start.checked_add(4 + header)?..end;
-            if tiff.end > bytes.len() || tiff.start >= tiff.end {
-                return None;
-            }
-            return Some(Block {
-                tiff,
-                holder: start..end,
-                png_chunk: None,
-            });
-        }
-        at += extents * extent_size;
-    }
-    None
-}
-
-/// The TIFF data's byte order and an IFD's entries: tag, type, count and where the value field is.
-struct Tiff<'a> {
-    data: &'a [u8],
-    little: bool,
-}
-
-impl<'a> Tiff<'a> {
-    fn new(data: &'a [u8]) -> Option<Tiff<'a>> {
-        let little = match data.get(..4)? {
-            b"II*\0" => true,
-            b"MM\0*" => false,
-            _ => return None,
-        };
-        Some(Tiff { data, little })
-    }
-
-    fn u16(&self, at: usize) -> Option<u16> {
-        let pair = [*self.data.get(at)?, *self.data.get(at + 1)?];
-        Some(if self.little {
-            u16::from_le_bytes(pair)
-        } else {
-            u16::from_be_bytes(pair)
-        })
-    }
-
-    fn u32(&self, at: usize) -> Option<usize> {
-        let four: [u8; 4] = self.data.get(at..at + 4)?.try_into().ok()?;
-        usize::try_from(if self.little {
-            u32::from_le_bytes(four)
-        } else {
-            u32::from_be_bytes(four)
-        })
-        .ok()
-    }
-
-    /// The entries of the IFD at `at`: tag, type, count, and where the value field is.
-    fn entries(&self, at: usize) -> Vec<(u16, u16, usize, usize)> {
-        let count = self.u16(at).map_or(0, usize::from).min(512);
-        (0..count)
-            .map_while(|index| {
-                let entry = at + 2 + 12 * index;
-                Some((self.u16(entry)?, self.u16(entry + 2)?, self.u32(entry + 4)?, entry + 8))
-            })
-            .collect()
-    }
-
-    fn exif_ifd(&self) -> Option<usize> {
-        let first = self.u32(4)?;
-        let (_, _, _, value) = self
-            .entries(first)
-            .into_iter()
-            .find(|(tag, _, count, _)| *tag == EXIF_IFD && *count == 1)?;
-        self.u32(value)
-    }
-}
-
-const ASCII: u16 = 2;
-const SHORT: u16 = 3;
-const LONG: u16 = 4;
-const ORIENTATION: u16 = 0x0112;
-const EXIF_IFD: u16 = 0x8769;
 const DATE_TIME_ORIGINAL: u16 = 0x9003;
 const DATE_TIME_DIGITIZED: u16 = 0x9004;
 const OFFSET_TIME_ORIGINAL: u16 = 0x9011;
@@ -644,10 +281,10 @@ fn is_added(bytes: &[u8], tiff: &Range<usize>) -> bool {
             .all(|entry| [DATE_TIME_ORIGINAL, OFFSET_TIME_ORIGINAL, SUB_SEC_TIME_ORIGINAL].contains(&entry.0))
 }
 
-/// The TIFF data of an EXIF block of the date taken alone, little-endian: the first IFD with the orientation (as
-/// stored, upright) and the pointer to the EXIF IFD, which holds `DateTimeOriginal`, `OffsetTimeOriginal` where the
-/// offset is known, and `SubSecTimeOriginal`.
-pub(crate) fn date_exif(wall_clock: NaiveDateTime, offset_minutes: Option<i32>) -> Vec<u8> {
+/// The TIFF data of an EXIF block of the date taken alone, little-endian: the first IFD with the orientation and the
+/// pointer to the EXIF IFD, which holds `DateTimeOriginal`, `OffsetTimeOriginal` where the offset is known, and
+/// `SubSecTimeOriginal`.
+pub(crate) fn date_exif(wall_clock: NaiveDateTime, offset_minutes: Option<i32>, orientation: u8) -> Vec<u8> {
     let mut dates: Vec<(u16, Vec<u8>)> = vec![(
         DATE_TIME_ORIGINAL,
         format!("{}\0", wall_clock.format(EXIF_TEXT)).into_bytes(),
@@ -679,7 +316,7 @@ pub(crate) fn date_exif(wall_clock: NaiveDateTime, offset_minutes: Option<i32>) 
         tiff.extend_from_slice(&value);
     };
     tiff.extend_from_slice(&2u16.to_le_bytes());
-    entry(&mut tiff, ORIENTATION, SHORT, 1, [1, 0, 0, 0]);
+    entry(&mut tiff, ORIENTATION, SHORT, 1, [orientation, 0, 0, 0]);
     entry(&mut tiff, EXIF_IFD, LONG, 1, exif_ifd.to_le_bytes());
     tiff.extend_from_slice(&0u32.to_le_bytes());
 
@@ -700,52 +337,6 @@ pub(crate) fn date_exif(wall_clock: NaiveDateTime, offset_minutes: Option<i32>) 
     tiff.extend_from_slice(&0u32.to_le_bytes());
     tiff.extend_from_slice(&data);
     tiff
-}
-
-/// An APP1 segment of EXIF around TIFF data.
-pub(crate) fn jpeg_segment(tiff: &[u8]) -> Option<Vec<u8>> {
-    let length = u16::try_from(2 + 6 + tiff.len()).ok()?;
-    let mut segment = vec![0xFF, 0xE1];
-    segment.extend_from_slice(&length.to_be_bytes());
-    segment.extend_from_slice(b"Exif\0\0");
-    segment.extend_from_slice(tiff);
-    Some(segment)
-}
-
-fn png_chunk(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
-    let mut chunk = u32::try_from(data.len()).unwrap_or(0).to_be_bytes().to_vec();
-    chunk.extend_from_slice(kind);
-    chunk.extend_from_slice(data);
-    let sum = crc32(&chunk[4..]);
-    chunk.extend_from_slice(&sum.to_be_bytes());
-    chunk
-}
-
-/// Sums each PNG chunk that holds EXIF again, after its dates moved.
-fn sum_png_chunks(bytes: &mut [u8], blocks: &[Block]) {
-    for block in blocks {
-        if let Some(at) = block.png_chunk {
-            let end = block.holder.end - 4;
-            let sum = crc32(&bytes[at + 4..end]);
-            bytes[end..end + 4].copy_from_slice(&sum.to_be_bytes());
-        }
-    }
-}
-
-/// PNG's CRC-32 (ISO 3309), a bit at a time: a chunk of EXIF is short.
-fn crc32(data: &[u8]) -> u32 {
-    let mut sum = 0xFFFF_FFFFu32;
-    for byte in data {
-        sum ^= u32::from(*byte);
-        for _ in 0..8 {
-            sum = if sum & 1 == 0 {
-                sum >> 1
-            } else {
-                (sum >> 1) ^ 0xEDB8_8320
-            };
-        }
-    }
-    !sum
 }
 
 // Videos.
@@ -908,6 +499,7 @@ mod tests {
     use chrono::NaiveDate;
 
     use super::*;
+    use crate::exif::{crc32, jpeg_segment};
     use crate::model::{ItemKind, TakenSource};
     use crate::taken;
 
@@ -1026,7 +618,7 @@ mod tests {
     fn gives_a_jpeg_without_exif_one_and_takes_it_away_again() {
         let dir = tempfile::tempdir().unwrap();
         let before = picture(image::ImageFormat::Jpeg);
-        assert!(jpeg(&before).blocks.is_empty());
+        assert!(exif::find(&before, "JPEG").unwrap().blocks.is_empty());
         let mut bytes = before.clone();
         let mut change = target(0, "2026-11-28T16:42:07");
         change.offset_minutes = Some(60);
@@ -1045,9 +637,32 @@ mod tests {
     }
 
     #[test]
+    fn a_photo_turned_keeps_its_rotation_with_a_date_and_without_one_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let change = target(0, "2026-11-28T16:42:07");
+        for (format, image_format) in [("JPEG", image::ImageFormat::Jpeg), ("PNG", image::ImageFormat::Png)] {
+            let orientation = |bytes: &[u8]| {
+                let photo = exif::find(bytes, format).unwrap();
+                exif::orientation(&bytes[photo.blocks[0].tiff.clone()])
+            };
+            // An EXIF of the orientation alone, as a rotation writes it, makes way for one with the date.
+            let mut bytes = picture(image_format);
+            let photo = exif::find(&bytes, format).unwrap();
+            exif::put(&mut bytes, format, &photo, &exif::orientation_exif(6)).unwrap();
+            let turned = bytes.clone();
+            assert_eq!(edit_image(&mut bytes, format, change_op(&change)), Some(Written::Added));
+            assert_eq!(orientation(&bytes), 6);
+            let taken = read_back(dir.path(), "photo", &bytes, ItemKind::Photo);
+            assert_eq!(taken.local_text(), "2026-11-28T16:42:07");
+            assert_eq!(edit_image(&mut bytes, format, Op::RemoveAdded), Some(Written::Added));
+            assert_eq!(bytes, turned);
+        }
+    }
+
+    #[test]
     fn a_jpeg_whose_exif_has_no_date_keeps_its_date_in_shoebox() {
         let tiff = {
-            let mut tiff = date_exif(at("2024-05-21T14:30:12"), None);
+            let mut tiff = date_exif(at("2024-05-21T14:30:12"), None, 1);
             // DateTimeOriginal becomes a tag Shoebox does not read.
             let entry = 8 + 2 + 2 * 12 + 4 + 2;
             tiff[entry..entry + 2].copy_from_slice(&0x9000u16.to_le_bytes());
@@ -1076,7 +691,7 @@ mod tests {
         let shift = target(-3600, "2025-02-03T03:05:06");
         assert!(edit_image(&mut again, "PNG", change_op(&shift)).is_some());
         assert_eq!(again.len(), bytes.len());
-        let chunk = png(&again).blocks[0].clone();
+        let chunk = exif::find(&again, "PNG").unwrap().blocks[0].clone();
         let end = chunk.holder.end - 4;
         assert_eq!(
             crc32(&again[chunk.holder.start + 4..end]).to_be_bytes(),
@@ -1098,7 +713,7 @@ mod tests {
         assert_eq!(edit_image(&mut plain.clone(), "WebP", change_op(&change)), None);
 
         // An EXIF chunk after the picture's, and the RIFF size counting it.
-        let exif = [b"Exif\0\0".as_slice(), &date_exif(at("2024-05-21T14:30:12"), None)].concat();
+        let exif = [b"Exif\0\0".as_slice(), &date_exif(at("2024-05-21T14:30:12"), None, 1)].concat();
         let mut bytes = plain.clone();
         bytes.extend_from_slice(b"EXIF");
         bytes.extend_from_slice(&(exif.len() as u32).to_le_bytes());
@@ -1116,7 +731,7 @@ mod tests {
 
     #[test]
     fn moves_the_dates_of_a_tiff() {
-        let mut bytes = date_exif(at("2024-05-21T14:30:12"), Some(120));
+        let mut bytes = date_exif(at("2024-05-21T14:30:12"), Some(120), 1);
         let change = target(-86_400, "2024-05-20T14:30:12");
         assert!(edit_image(&mut bytes, "TIFF", change_op(&change)).is_some());
         assert!(String::from_utf8_lossy(&bytes).contains("2024:05:20 14:30:12\0"));
@@ -1177,16 +792,16 @@ mod tests {
     #[test]
     fn finds_the_exif_item_of_a_heic() {
         for version in [0, 1] {
-            let tiff = date_exif(at("2024-05-21T14:30:12"), None);
+            let tiff = date_exif(at("2024-05-21T14:30:12"), None, 1);
             let mut bytes = heic(&tiff, version);
-            let block = heif(&bytes).unwrap();
+            let block = exif::find(&bytes, "HEIC").unwrap().blocks[0].clone();
             assert_eq!(&bytes[block.tiff.clone()], tiff.as_slice());
             let change = target(3600, "2024-05-21T15:30:12");
             assert!(edit_image(&mut bytes, "HEIC", change_op(&change)).is_some());
             assert!(String::from_utf8_lossy(&bytes).contains("2024:05:21 15:30:12\0"));
         }
         let dir = tempfile::tempdir().unwrap();
-        let mut bytes = heic(&date_exif(at("2024-05-21T14:30:12"), None), 0);
+        let mut bytes = heic(&date_exif(at("2024-05-21T14:30:12"), None, 1), 0);
         assert!(edit_image(&mut bytes, "HEIC", change_op(&target(60, "2024-05-21T14:31:12"))).is_some());
         let taken = read_back(dir.path(), "IMG_0001.HEIC", &bytes, ItemKind::Photo);
         assert_eq!(taken.local_text(), "2024-05-21T14:31:12");

@@ -3,9 +3,9 @@
 //! The library keeps the folders the user chose, the items and the other files found in them and all their subfolders,
 //! the albums and the thumbnails, in two SQLite databases in its data folder (`docs/architecture.md`). It reads files
 //! and never writes them: only [`Library::copy_to`], [`Library::move_to`], [`Library::rename`],
-//! [`Library::create_folder`], [`Library::recycle`], [`Library::save_video_frame`] and receiving from a phone touch the
-//! disk, when the user asks. Videos the WebView does not play are converted into copies of its own, in the data folder
-//! ([`Library::prepare_video`]).
+//! [`Library::create_folder`], [`Library::recycle`], [`Library::save_video_frame`], [`Library::change_taken`],
+//! [`Library::rotate`] and receiving from a phone touch the disk, when the user asks. Videos the WebView does not play
+//! are converted into copies of its own, in the data folder ([`Library::prepare_video`]).
 //!
 //! [`Library`] is the whole API the app uses. It is cheap to clone, and every method may be called from any thread.
 
@@ -17,6 +17,7 @@ mod albums;
 mod bmff;
 mod db;
 mod duplicates;
+mod exif;
 mod files;
 mod folders;
 mod frame;
@@ -25,6 +26,7 @@ mod metadata;
 mod names;
 mod operations;
 mod receive;
+mod rotation;
 mod scan;
 mod search;
 mod settings;
@@ -117,6 +119,7 @@ pub(crate) struct ThumbnailItem {
     path: PathBuf,
     format: String,
     orientation: u8,
+    kept_rotation: u8,
     size: Option<(u32, u32)>,
     pub(crate) stamp: i64,
     offline: bool,
@@ -195,7 +198,8 @@ impl Inner {
         let connection = self.library.get()?;
         let item = connection
             .prepare_cached(
-                "select i.relative_path, l.path, i.format, i.orientation, i.width, i.height, i.stamp, i.offline
+                "select i.relative_path, l.path, i.format, i.orientation, i.width, i.height, i.stamp, i.offline,
+                     i.kept_rotation
                  from item i join library_folder l on l.id = i.library_folder_id where i.id = ?1",
             )?
             .query_row([id], |row| {
@@ -211,6 +215,7 @@ impl Inner {
                     size: width.zip(height),
                     stamp: row.get(6)?,
                     offline: row.get(7)?,
+                    kept_rotation: row.get(8)?,
                 })
             })
             .optional()?;
@@ -268,6 +273,7 @@ impl Inner {
             path: &item.path,
             format: &item.format,
             orientation: item.orientation,
+            kept_rotation: item.kept_rotation,
             size: item.size,
         };
         let made = catch_unwind(AssertUnwindSafe(|| thumbnails::make(&source, size))).unwrap_or_else(|_| {
@@ -893,7 +899,8 @@ impl Library {
                 "select i.kind, i.file_name, i.relative_path, l.path, i.size_bytes, i.width, i.height, i.duration_ms,
                      i.format, i.taken_local, i.taken_offset_minutes, i.taken_source, i.modified_at, i.added_at,
                      i.camera_make, i.camera_model, i.lens, i.f_number, i.exposure_time, i.iso, i.focal_length_mm,
-                     i.latitude, i.longitude, i.altitude_m, i.stamp, i.folder_id
+                     i.latitude, i.longitude, i.altitude_m, i.stamp, i.folder_id, i.kept_rotation,
+                     i.offline, i.orientation
                  from item i join library_folder l on l.id = i.library_folder_id where i.id = ?1",
             )?
             .query_row([id], |row| {
@@ -923,6 +930,13 @@ impl Library {
                     altitude_m,
                 });
                 let folder_id: i64 = row.get(25)?;
+                let rotation_kept = row.get::<_, u8>(26)? != 0;
+                let offline: bool = row.get(27)?;
+                // A photo the WebView would show unturned is shown by its preview, which is turned: it passes over the
+                // orientation of some formats, and knows nothing of a rotation Shoebox keeps. A file online only has
+                // no preview.
+                let turned_in_preview =
+                    rotation_kept || (row.get::<_, u8>(28)? != 1 && !files::is_turned_by_webview(&format));
                 Ok((
                     ItemDetails {
                         id,
@@ -938,7 +952,8 @@ impl Library {
                         width: row.get(5)?,
                         height: row.get(6)?,
                         duration_ms: row.get(7)?,
-                        viewable: files::is_viewable(&format),
+                        viewable: files::is_viewable(&format) && (!turned_in_preview || offline),
+                        rotation_kept,
                         format,
                         taken_local: row.get(9)?,
                         taken_offset_minutes: row.get(10)?,
@@ -978,6 +993,13 @@ impl Library {
     /// a change.
     pub fn put_back_taken(&self, item_ids: &[i64]) -> Result<TakenReport> {
         taken::change::put_back(&self.inner, item_ids)
+    }
+
+    /// Turns photos by quarter turns, clockwise, or counter-clockwise below 0 (`docs/architecture.md`, *Rotating
+    /// photos*): written into each file whose format takes it, a copy beside it put in its place, and kept in Shoebox
+    /// for the others. Videos among them are left as they are.
+    pub fn rotate(&self, item_ids: &[i64], quarter_turns: i32) -> Result<RotateReport> {
+        rotation::rotate(&self.inner, item_ids, quarter_turns)
     }
 
     /// The item's file, for *Show in Explorer* and *Open in the default app*.
@@ -1419,6 +1441,7 @@ impl Library {
             path: &path,
             format: &format,
             orientation: 1,
+            kept_rotation: 0,
             size: None,
         };
         let made = catch_unwind(AssertUnwindSafe(|| thumbnails::make(&source, size))).unwrap_or(None);

@@ -491,6 +491,18 @@ export function makeDe(f: Formatter): Dictionary {
       fileModified: "Aus dem Änderungsdatum der Datei",
       shoebox: "Von Shoebox behalten",
     },
+    rotateLeft: "Nach links drehen",
+    rotateRight: "Nach rechts drehen",
+    rotated: {
+      done: (count) => (one(count) ? `${n(count)} Foto gedreht` : `${n(count)} Fotos gedreht`),
+      keptCount: (count) => ` · ${n(count)} von Shoebox behalten`,
+      missingCount: (count) => ` · ${n(count)} gerade nicht vorhanden`,
+      missing: (count) =>
+        one(count)
+          ? "Nicht gedreht: Die Datei ist gerade nicht vorhanden"
+          : `Nicht gedreht: Die Dateien von ${n(count)} Fotos sind gerade nicht vorhanden`,
+    },
+    rotationKept: "Shoebox behält die Drehung selbst: Die Datei kann sie nicht aufnehmen",
     changeTakenEllipsis: "Aufnahmedatum ändern…",
     takenChange: {
       title: "Aufnahmedatum ändern",

@@ -40,6 +40,8 @@ pub(crate) struct Source<'a> {
     pub path: &'a Path,
     pub format: &'a str,
     pub orientation: u8,
+    /// The rotation Shoebox keeps for the file (`rotation`), in quarter turns clockwise, on top of its own.
+    pub kept_rotation: u8,
     /// As displayed, where known.
     pub size: Option<(u32, u32)>,
 }
@@ -90,6 +92,12 @@ pub(crate) fn make(source: &Source<'_>, size: ThumbnailSize) -> Option<Made> {
                 image.thumbnail_exact(width, height)
             }
         }
+    };
+    let image = match source.kept_rotation {
+        1 => image.rotate90(),
+        2 => image.rotate180(),
+        3 => image.rotate270(),
+        _ => image,
     };
     encode(&image).map(|bytes| Made {
         bytes,
@@ -321,6 +329,7 @@ mod tests {
             path: &path,
             format: "JPEG",
             orientation: 6,
+            kept_rotation: 0,
             size: Some((1200, 1600)),
         };
         let made = make(&source, ThumbnailSize::Grid).unwrap();
@@ -347,6 +356,7 @@ mod tests {
                 path: &path,
                 format: "PNG",
                 orientation: 1,
+                kept_rotation: 0,
                 size: None,
             },
             ThumbnailSize::Grid,
@@ -367,6 +377,7 @@ mod tests {
                     path: &path,
                     format: "JPEG",
                     orientation: 1,
+                    kept_rotation: 0,
                     size: None
                 },
                 ThumbnailSize::Grid

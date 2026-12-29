@@ -18,6 +18,7 @@ import type {
   MissingCodec,
   MoveReport,
   ReceiveStatus,
+  RotateReport,
   SavedFrame,
   SearchOverview,
   SearchQuery,
@@ -67,6 +68,9 @@ export interface Backend {
   changeTaken(itemIds: number[], change: TakenChange): Promise<TakenReport>;
   /** Puts the items' date taken back as it was before its last change. */
   putBackTaken(itemIds: number[]): Promise<TakenReport>;
+  /** Turns photos by quarter turns, clockwise, or counter-clockwise below 0: in the files that take it, else in
+   *  Shoebox. Videos among them are left as they are. */
+  rotate(itemIds: number[], quarterTurns: number): Promise<RotateReport>;
 
   albums(): Promise<AlbumList>;
   createAlbum(name: string, itemIds: number[]): Promise<AlbumSummary>;
@@ -142,8 +146,9 @@ export interface Backend {
   thumbnailUrl(id: number, stamp: number, size: ThumbnailSize): string;
   /** A file that is no photo or video as the system draws it (a PDF's first page); it fails where it draws none. */
   fileThumbnailUrl(fileId: number, stamp: number, size: ThumbnailSize): string;
-  /** The original file, for what the WebView shows itself (ItemDetails.viewable). */
-  originalUrl(path: string): string;
+  /** The original file, for what the WebView shows itself (ItemDetails.viewable). A photo's stamp makes the address of
+   *  a file that changed another one, or the WebView would go on showing the picture it holds of the old. */
+  originalUrl(path: string, stamp?: number): string;
 
   /** Receiving from a phone, as the page From phone shows it. */
   receiveStatus(): Promise<ReceiveStatus>;

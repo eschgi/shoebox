@@ -132,6 +132,17 @@
   transition: transform 0.12s ease-out;
 }
 
+/* A photo turns with a move of its own (TURN_MS in useRotation.ts); the turned file's picture then takes its place at
+   once, without one. */
+.viewer-photo {
+  position: absolute;
+  inset: 0;
+}
+
+.viewer-photo[data-turning] {
+  transition: transform 0.2s ease-out;
+}
+
 .viewer-preview,
 .viewer-original,
 .viewer-video {

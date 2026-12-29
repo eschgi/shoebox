@@ -21,6 +21,8 @@ import {
   Link,
   MonitorPlay,
   PencilLine,
+  RotateCcw,
+  RotateCw,
   Trash,
   X,
 } from "lucide-react";
@@ -464,6 +466,13 @@ export function TimelineView({
 
   const selectedKeys = useMemo(() => (model ? inOrder(model, selection) : []), [model, selection]);
   const selectedItems = useMemo(() => selectedKeys.filter((key) => !isFileKey(key)), [selectedKeys]);
+  const selectedPhotos = useMemo(
+    () => (model ? selectedItems.filter((id) => {
+            const entry = entryOf(model, id);
+            return entry !== undefined && kindOf(entry) === "photo";
+          }) : []),
+    [model, selectedItems],
+  );
   const selectedFolders = useMemo(
     () => subfolders.filter((each) => folderSelection.has(each.id)).map((each) => each.id),
     [subfolders, folderSelection],
@@ -590,6 +599,19 @@ export function TimelineView({
       clear();
       library.itemsChanged();
       library.reloadAlbums();
+    }, fail);
+  };
+
+  /** Turns the photos selected by a quarter turn, clockwise with 1 and counter-clockwise with -1; they stay selected. */
+  const rotateSelected = (quarterTurns: 1 | -1) => {
+    setMoreOpen(false);
+    backend.rotate(selectedPhotos, quarterTurns).then(({ rotated, kept, missing }) => {
+      if (rotated === 0) {
+        toast.show({ message: t.rotated.missing(missing), tone: "error" });
+        return;
+      }
+      const notes = (kept > 0 ? t.rotated.keptCount(kept) : "") + (missing > 0 ? t.rotated.missingCount(missing) : "");
+      toast.show({ message: t.rotated.done(rotated) + notes });
     }, fail);
   };
 
@@ -780,6 +802,22 @@ export function TimelineView({
                 </span>
                 <span className="menu-label">{t.showInExplorer}</span>
               </button>
+              {selectedPhotos.length > 0 && (
+                <>
+                  <button type="button" role="menuitem" className="menu-item" onClick={() => rotateSelected(-1)}>
+                    <span className="menu-check">
+                      <RotateCcw size={16} strokeWidth={2} aria-hidden />
+                    </span>
+                    <span className="menu-label">{t.rotateLeft}</span>
+                  </button>
+                  <button type="button" role="menuitem" className="menu-item" onClick={() => rotateSelected(1)}>
+                    <span className="menu-check">
+                      <RotateCw size={16} strokeWidth={2} aria-hidden />
+                    </span>
+                    <span className="menu-label">{t.rotateRight}</span>
+                  </button>
+                </>
+              )}
               {selectedItems.length > 0 && (
                 <button
                   type="button"
@@ -882,6 +920,13 @@ export function TimelineView({
       icon: <CalendarClock size={16} strokeWidth={2} />,
       run: () => setTakenFor([...ids]),
     });
+    const rotation: MenuEntry[] =
+      selectedPhotos.length > 0
+        ? [
+            { label: t.rotateLeft, icon: <RotateCcw size={16} strokeWidth={2} />, run: () => rotateSelected(-1) },
+            { label: t.rotateRight, icon: <RotateCw size={16} strokeWidth={2} />, run: () => rotateSelected(1) },
+          ]
+        : [];
     const inFolders: MenuEntry = {
       label: t.showInFolders,
       icon: <FolderTree size={16} strokeWidth={2} />,
@@ -965,6 +1010,7 @@ export function TimelineView({
                 run: () => navigate({ page: "timeline", select: { items: [key] } }),
               },
           inExplorer,
+          ...rotation,
           changeTaken([key]),
           "divider",
           ...tail,
@@ -986,6 +1032,7 @@ export function TimelineView({
                 run: () => startSlideshow(selectedItems, null, false),
               },
               ...inAlbums(selectedItems),
+              ...rotation,
               changeTaken(selectedItems),
               "divider" as const,
             ]

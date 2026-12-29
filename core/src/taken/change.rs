@@ -470,7 +470,7 @@ fn set_taken(connection: &Connection, id: i64, taken: &Taken) -> Result<()> {
 
 /// The file was written: its size and modified time as they are now, so that the scan finds nothing to do, and a new
 /// stamp, so that it is read, hashed and drawn again as any file that changed.
-fn file_changed(connection: &Connection, id: i64, path: &Path) -> Result<()> {
+pub(crate) fn file_changed(connection: &Connection, id: i64, path: &Path) -> Result<()> {
     let metadata = fs::metadata(path)?;
     let modified = metadata
         .modified()
